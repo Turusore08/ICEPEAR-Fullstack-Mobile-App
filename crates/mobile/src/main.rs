@@ -360,8 +360,8 @@ mod android_packaging_tests {
             fs::read_to_string(mobile_root().join("Dioxus.toml")).expect("Dioxus.toml must exist");
         assert!(toml_text.contains("identifier = \"com.icepear.ielts\""));
         assert!(toml_text.contains("assets/mascot/head_badge.png"));
-        assert!(toml_text.contains("min_sdk_version = 26"));
-        assert!(toml_text.contains("target_sdk_version = 35"));
+        assert!(toml_text.contains("min_sdk = 26"));
+        assert!(toml_text.contains("target_sdk = 35"));
     }
 
     #[test]

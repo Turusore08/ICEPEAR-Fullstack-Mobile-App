@@ -1,6 +1,5 @@
 [application]
 name = "ICEPEAR"
-default_platform = "mobile"
 asset_dir = "assets"
 
 [web.app]
@@ -9,6 +8,9 @@ title = "ICEPEAR — IELTS Academic"
 [web.resource]
 style = ["assets/styles.css"]
 
+[web.resource.dev]
+style = []
+
 [bundle]
 identifier = "com.icepear.ielts"
 publisher = "ICEPEAR Personal"
@@ -16,6 +18,17 @@ icon = ["assets/mascot/head_badge.png"]
 short_description = "Personal IELTS Academic mobile prep (Cambridge 16-19)"
 long_description = "Single-user IELTS Academic preparation app for Listening, Reading, and Writing A4 PDF export with Boreas mascot."
 
-[bundle.android]
-min_sdk_version = 26
-target_sdk_version = 35
+[android]
+identifier = "com.icepear.ielts"
+min_sdk = 26
+target_sdk = 35
+compile_sdk = 35
+
+[android.application]
+supports_rtl = true
+uses_cleartext_traffic = true
+
+[android.permissions]
+"android.permission.ACCESS_NETWORK_STATE" = { description = "Detect online/offline state" }
+"android.permission.MODIFY_AUDIO_SETTINGS" = { description = "IELTS Listening audio playback control" }
+"android.permission.WAKE_LOCK" = { description = "Prevent screen sleep during Listening mock tests" }

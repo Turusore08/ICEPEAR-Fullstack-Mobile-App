@@ -62,6 +62,10 @@ impl ByteRange {
     pub const fn len(self) -> usize {
         self.end - self.start + 1
     }
+
+    pub const fn is_empty(self) -> bool {
+        self.len() == 0
+    }
 }
 
 /// Errors produced when parsing HTTP `Range` headers.
