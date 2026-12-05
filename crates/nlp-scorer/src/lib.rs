@@ -1,5 +1,12 @@
+pub mod pdf;
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+pub use pdf::{
+    export_writing_pdf_to_file, generate_writing_pdf_bytes, recommended_min_words,
+    sanitize_pdf_text, wrap_text_lines, PdfExportError, WritingPdfDocument, WritingPdfImage,
+};
 
 #[derive(Debug, Error)]
 pub enum ScorerError {
@@ -37,7 +44,9 @@ pub fn count_words(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
-/// Placeholder scorer for UI & queue integration before wiring the real NLP model in `models/`.
+/// Lightweight fallback scorer kept for backward compatibility; primary Writing review
+/// exports an A4 PDF (prompt + passage + image + essay) via [`generate_writing_pdf_bytes`]
+/// for direct AI or human mentor evaluation.
 pub struct MockWritingScorer;
 
 impl WritingScorer for MockWritingScorer {
@@ -47,7 +56,7 @@ impl WritingScorer for MockWritingScorer {
             return Err(ScorerError::EmptyEssay);
         }
 
-        let min_words = if input.task_number == 1 { 150 } else { 250 };
+        let min_words = recommended_min_words(input.task_number);
         let base_band = if word_count >= min_words { 7.0 } else { 5.5 };
 
         Ok(BandScoreBreakdown {
@@ -58,7 +67,7 @@ impl WritingScorer for MockWritingScorer {
             overall_band: base_band,
             word_count,
             feedback: vec![format!(
-                "Word count: {} (recommended minimum: {}). Replace MockWritingScorer with the NLP model in models/.",
+                "Word count: {} (recommended minimum: {}). Export your Writing PDF to share with your AI or mentor.",
                 word_count, min_words
             )],
         })

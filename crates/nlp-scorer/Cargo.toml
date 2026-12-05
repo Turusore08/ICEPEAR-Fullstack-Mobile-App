@@ -3,7 +3,11 @@ name = "nlp-scorer"
 version.workspace = true
 edition.workspace = true
 
+# ICEPEAR Writing Export Engine (Pure-Rust A4 PDF generator for AI/mentor review)
 [dependencies]
 shared = { path = "../shared" }
+flate2 = "1.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+pdf-writer = "0.12"
 serde.workspace = true
 thiserror.workspace = true
