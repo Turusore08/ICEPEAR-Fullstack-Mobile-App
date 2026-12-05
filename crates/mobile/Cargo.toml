@@ -1,0 +1,10 @@
+[package]
+name = "mobile"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+shared = { path = "../shared" }
+dioxus = { version = "0.6", features = ["mobile"] }
+serde.workspace = true
+serde_json.workspace = true

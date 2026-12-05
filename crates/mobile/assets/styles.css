@@ -1,0 +1,78 @@
+:root {
+  --frost-white: #F8FAFC;
+  --ice-blue-tint: #E0F2FE;
+  --glacier-blue: #38BDF8;
+  --oxford-navy: #1E3A8A;
+  --amber-gold: #F59E0B;
+  --slate-charcoal: #334155;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--frost-white);
+  color: var(--oxford-navy);
+}
+
+.app-shell {
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.badge {
+  background: var(--ice-blue-tint);
+  color: var(--oxford-navy);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mascot-card {
+  background: #ffffff;
+  border: 1px solid var(--ice-blue-tint);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.domain-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.domain-btn {
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--glacier-blue);
+  background: #ffffff;
+  color: var(--oxford-navy);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  touch-action: manipulation;
+  transition: transform 140ms ease-out;
+}
+
+.domain-btn:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .domain-btn {
+    transition: none;
+  }
+}

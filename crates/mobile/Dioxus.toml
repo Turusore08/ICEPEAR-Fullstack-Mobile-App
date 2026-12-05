@@ -1,0 +1,8 @@
+[application]
+name = "ICEPEAR"
+
+[web.app]
+title = "ICEPEAR — IELTS Academic"
+
+[web.resource]
+style = ["assets/styles.css"]

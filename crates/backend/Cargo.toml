@@ -1,0 +1,15 @@
+[package]
+name = "backend"
+version.workspace = true
+edition.workspace = true
+
+# Note: Integrasikan framework Laravel for Rust (https://github.com/laravel/rust)
+# serta driver PostgreSQL & queue worker saat masuk fase implementasi backend.
+[dependencies]
+shared = { path = "../shared" }
+nlp-scorer = { path = "../nlp-scorer" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uuid.workspace = true

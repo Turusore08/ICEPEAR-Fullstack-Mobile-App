@@ -1,0 +1,9 @@
+[package]
+name = "nlp-scorer"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+shared = { path = "../shared" }
+serde.workspace = true
+thiserror.workspace = true
