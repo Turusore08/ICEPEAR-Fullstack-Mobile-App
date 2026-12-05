@@ -8,6 +8,7 @@ use shared::{
 };
 
 use crate::auth::AuthState;
+use crate::routes::media::{GoogleDriveMediaSource, MediaSource};
 
 /// Read-only in-memory cache of `data/generated/question-bank.normalized.json`.
 ///
@@ -85,6 +86,7 @@ impl QuestionBankCache {
 pub struct AppState {
     pub auth: AuthState,
     pub question_bank: Arc<QuestionBankCache>,
+    pub media: Arc<dyn MediaSource>,
 }
 
 impl AppState {
@@ -92,6 +94,19 @@ impl AppState {
         Self {
             auth,
             question_bank,
+            media: Arc::new(GoogleDriveMediaSource::from_env()),
+        }
+    }
+
+    pub fn with_media(
+        auth: AuthState,
+        question_bank: Arc<QuestionBankCache>,
+        media: Arc<dyn MediaSource>,
+    ) -> Self {
+        Self {
+            auth,
+            question_bank,
+            media,
         }
     }
 }

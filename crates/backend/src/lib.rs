@@ -8,7 +8,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{json, Value};
 
-use crate::routes::{auth_router, suites_router};
+use crate::routes::{auth_router, media_router, suites_router};
 use crate::state::AppState;
 
 /// Builds the core health-only Axum router.
@@ -20,7 +20,8 @@ pub fn build_core_router() -> Router {
 pub fn build_app_router(state: AppState) -> Router {
     build_core_router()
         .merge(auth_router(state.auth.clone()))
-        .merge(suites_router(state))
+        .merge(suites_router(state.clone()))
+        .merge(media_router(state))
 }
 
 async fn health_handler() -> Json<Value> {
