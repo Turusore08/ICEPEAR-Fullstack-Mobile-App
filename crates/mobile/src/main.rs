@@ -6,7 +6,7 @@ use dioxus::prelude::*;
 use shared::{Domain, MascotState};
 
 use crate::routes::{AppRoute, BottomNavBar, NavTab, RoutePlaceholderScreen};
-use crate::screens::HomeScreen;
+use crate::screens::{HomeScreen, ListeningScreen};
 
 const STYLES: Asset = asset!("/assets/styles.css");
 
@@ -35,14 +35,10 @@ fn App() -> Element {
                     AppRoute::Listening { test_key } => {
                         let result_key = test_key.clone();
                         rsx! {
-                            RoutePlaceholderScreen {
-                                title: "Listening Practice".to_string(),
+                            ListeningScreen {
                                 test_key,
-                                subtitle: "Audio player & 40-question Listening workspace (lands in F10)."
-                                    .to_string(),
-                                mascot_state: MascotState::Listening { is_playing: true },
                                 on_back: move |_| current_route.set(AppRoute::Home),
-                                on_view_result: move |_| {
+                                on_submit: move |_answers| {
                                     current_route.set(AppRoute::Result {
                                         test_key: result_key.clone(),
                                         domain: Domain::Listening,
