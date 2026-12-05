@@ -12,6 +12,7 @@ use sqlx::PgPool;
 use crate::auth::AuthState;
 use crate::routes::attempts::{AttemptStore, InMemoryAttemptStore, PgAttemptStore};
 use crate::routes::media::{GoogleDriveMediaSource, MediaSource};
+use crate::routes::writing::{InMemoryWritingStore, PgWritingStore, WritingStore};
 
 /// Read-only in-memory cache of `data/generated/question-bank.normalized.json`.
 ///
@@ -91,6 +92,7 @@ pub struct AppState {
     pub question_bank: Arc<QuestionBankCache>,
     pub media: Arc<dyn MediaSource>,
     pub attempts: Arc<dyn AttemptStore>,
+    pub writing: Arc<dyn WritingStore>,
 }
 
 impl AppState {
@@ -100,6 +102,7 @@ impl AppState {
             question_bank,
             media: Arc::new(GoogleDriveMediaSource::from_env()),
             attempts: Arc::new(InMemoryAttemptStore::new()),
+            writing: Arc::new(InMemoryWritingStore::new()),
         }
     }
 
@@ -112,7 +115,8 @@ impl AppState {
             auth,
             question_bank,
             media: Arc::new(GoogleDriveMediaSource::from_env()),
-            attempts: Arc::new(PgAttemptStore::new(pool)),
+            attempts: Arc::new(PgAttemptStore::new(pool.clone())),
+            writing: Arc::new(PgWritingStore::new(pool)),
         }
     }
 
@@ -126,6 +130,7 @@ impl AppState {
             question_bank,
             media,
             attempts: Arc::new(InMemoryAttemptStore::new()),
+            writing: Arc::new(InMemoryWritingStore::new()),
         }
     }
 }

@@ -569,6 +569,7 @@ mod tests {
             question_bank: bank.clone(),
             media: Arc::new(GoogleDriveMediaSource::new(None)),
             attempts: attempts_store.clone(),
+            writing: Arc::new(crate::routes::writing::InMemoryWritingStore::new()),
         };
         (attempts_router(state), token, bank, attempts_store)
     }
