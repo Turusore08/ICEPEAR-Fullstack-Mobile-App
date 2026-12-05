@@ -3,13 +3,30 @@ name = "backend"
 version.workspace = true
 edition.workspace = true
 
-# Note: Integrasikan framework Laravel for Rust (https://github.com/laravel/rust)
-# serta driver PostgreSQL & queue worker saat masuk fase implementasi backend.
+# ICEPEAR Backend: Laravel-for-Rust architecture (Tokio + Axum + SQLx PostgreSQL + Argon2)
 [dependencies]
 shared = { path = "../shared" }
 nlp-scorer = { path = "../nlp-scorer" }
+argon2 = "0.5"
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
 serde.workspace = true
 serde_json.workspace = true
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "postgres",
+    "uuid",
+    "chrono",
+    "json",
+    "migrate",
+    "macros",
+] }
 thiserror.workspace = true
 tokio.workspace = true
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid.workspace = true
