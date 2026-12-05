@@ -344,3 +344,49 @@ fn trigger_submit_objective(
         current_route.set(AppRoute::Result { test_key, domain });
     }
 }
+
+#[cfg(test)]
+mod android_packaging_tests {
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn mobile_root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    }
+
+    #[test]
+    fn dioxus_toml_configures_android_bundle_and_gsm_icon() {
+        let toml_text =
+            fs::read_to_string(mobile_root().join("Dioxus.toml")).expect("Dioxus.toml must exist");
+        assert!(toml_text.contains("identifier = \"com.icepear.ielts\""));
+        assert!(toml_text.contains("assets/mascot/head_badge.png"));
+        assert!(toml_text.contains("min_sdk_version = 26"));
+        assert!(toml_text.contains("target_sdk_version = 35"));
+    }
+
+    #[test]
+    fn android_manifest_and_network_security_config_declare_required_permissions() {
+        let manifest = fs::read_to_string(mobile_root().join("android/AndroidManifest.xml"))
+            .expect("AndroidManifest.xml must exist");
+        for required in [
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.MODIFY_AUDIO_SETTINGS",
+            "android.permission.WAKE_LOCK",
+            "adjustResize",
+            "@xml/network_security_config",
+        ] {
+            assert!(
+                manifest.contains(required),
+                "AndroidManifest.xml missing required entry: {required}"
+            );
+        }
+
+        let net_sec = fs::read_to_string(
+            mobile_root().join("android/res/xml/network_security_config.xml"),
+        )
+        .expect("network_security_config.xml must exist");
+        assert!(net_sec.contains("10.0.2.2"));
+        assert!(net_sec.contains("cleartextTrafficPermitted=\"false\""));
+    }
+}

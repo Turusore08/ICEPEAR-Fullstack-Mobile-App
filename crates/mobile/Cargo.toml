@@ -2,6 +2,7 @@
 name = "mobile"
 version.workspace = true
 edition.workspace = true
+description = "ICEPEAR Dioxus Mobile app (Android APK target) for personal IELTS Academic preparation"
 
 [dependencies]
 shared = { path = "../shared" }
@@ -12,3 +13,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
+
+[package.metadata.android]
+package = "com.icepear.ielts"
+apk_label = "ICEPEAR"
+min_sdk_version = 26
+target_sdk_version = 35
+manifest_path = "android/AndroidManifest.xml"
