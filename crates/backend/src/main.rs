@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use tokio::net::TcpListener;
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
@@ -5,6 +7,7 @@ use tracing_subscriber::EnvFilter;
 use backend::auth::{AuthState, TokenService};
 use backend::config::AppConfig;
 use backend::db::{bootstrap_database, OwnerSeedOutcome};
+use backend::state::{AppState, QuestionBankCache};
 use backend::build_app_router;
 
 #[tokio::main]
@@ -56,9 +59,27 @@ async fn main() {
         }
     };
 
+    let question_bank = match QuestionBankCache::load_from_path(&config.dataset_path) {
+        Ok(cache) => {
+            info!(
+                suites = cache.suite_count(),
+                path = %config.dataset_path.display(),
+                "loaded read-only question bank cache"
+            );
+            Arc::new(cache)
+        }
+        Err(err) => {
+            error!(
+                path = %config.dataset_path.display(),
+                "failed to load question bank dataset: {err}"
+            );
+            std::process::exit(1);
+        }
+    };
+
     info!(%bind_addr, "ICEPEAR backend listening");
     let auth_state = AuthState::from_pg_pool(pool, TokenService::from_env_or_ephemeral());
-    let app = build_app_router(auth_state);
+    let app = build_app_router(AppState::new(auth_state, question_bank));
     if let Err(err) = axum::serve(listener, app).await {
         error!("HTTP server exited with error: {err}");
         std::process::exit(1);
