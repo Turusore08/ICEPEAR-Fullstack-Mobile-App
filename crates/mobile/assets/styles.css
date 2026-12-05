@@ -2254,6 +2254,177 @@ a:focus-visible,
   margin: 0;
 }
 
+/* ==========================================================================
+   Writing Practice, Timer, AI Loading & 4-Criterion Rubric Result (F12)
+   ========================================================================== */
+
+.writing-task-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.writing-single-task-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  border: 2px dashed var(--border-subtle);
+  background-color: var(--frost-white);
+  color: var(--slate-muted);
+}
+
+.writing-single-task-note__title {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+
+.writing-single-task-note__sub {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.writing-timer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.writing-timer-bar__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.writing-timer-bar__eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--glacier-blue-deep);
+}
+
+.writing-timer-bar__clock {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  color: var(--oxford-navy);
+  line-height: 1.1;
+}
+
+.writing-timer-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timer-chip-btn {
+  min-height: var(--touch-min);
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--glacier-blue);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.writing-loading-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: center;
+}
+
+.writing-loading__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  color: var(--oxford-navy);
+}
+
+.rubric-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.rubric-checklist__item {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #BAE6FD;
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.writing-score-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.writing-score-hero__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.writing-score-hero__eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ice-blue-tint);
+}
+
+.writing-score-hero__band {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  color: var(--surface-white);
+  line-height: 1.15;
+}
+
+.rubric-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.rubric-grid__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 800;
+  color: var(--oxford-navy);
+}
+
+.rubric-row {
+  padding-top: 4px;
+}
+
+.writing-feedback-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .choice-row:hover:not(:disabled),
   .fallback-abcd__btn:hover:not(:disabled),
