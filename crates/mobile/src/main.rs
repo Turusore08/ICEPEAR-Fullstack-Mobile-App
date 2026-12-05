@@ -1,6 +1,12 @@
+mod components;
+
 use dioxus::prelude::*;
-use shared::theme::colors;
 use shared::MascotState;
+
+use crate::components::{
+    BandBadge, BandBadgeVariant, ButtonVariant, Card, CardVariant, FeedbackBanner, FeedbackKind,
+    ProgressBar, ProgressVariant, TactileButton,
+};
 
 const STYLES: Asset = asset!("/assets/styles.css");
 
@@ -14,22 +20,27 @@ fn App() -> Element {
 
     rsx! {
         document::Link { rel: "stylesheet", href: STYLES }
-        main {
-            class: "app-shell",
-            style: "background-color: {colors::FROST_WHITE}; color: {colors::OXFORD_NAVY};",
+        main { class: "app-shell",
             header { class: "app-header",
-                h1 { "ICEPEAR" }
-                span { class: "badge", "IELTS Academic" }
+                h1 { class: "app-title", "ICEPEAR" }
+                BandBadge { band: 8.0, variant: BandBadgeVariant::Target }
             }
-            section { class: "mascot-card",
-                div { class: "mascot-stage",
-                    p { "Boreas / Pip — {mascot_state():?}" }
+            Card { variant: CardVariant::Tinted,
+                p { "Boreas / Pip — {mascot_state():?}" }
+                ProgressBar {
+                    value: 65.0,
+                    variant: ProgressVariant::Glacier,
+                    label: "Cambridge 18 Progress".to_string(),
+                    value_text: "26 / 40".to_string(),
                 }
             }
-            section { class: "domain-grid",
-                button { class: "domain-btn", "Listening (16 Suites)" }
-                button { class: "domain-btn", "Reading (16 Suites)" }
-                button { class: "domain-btn", "Writing (16 Suites)" }
+            FeedbackBanner {
+                kind: FeedbackKind::Correct,
+                title: "Design tokens ready".to_string(),
+                message: "WCAG AA palette and tactile UI primitives initialized.".to_string(),
+            }
+            TactileButton { variant: ButtonVariant::AmberCta, full_width: true,
+                "Start Practice"
             }
         }
     }
