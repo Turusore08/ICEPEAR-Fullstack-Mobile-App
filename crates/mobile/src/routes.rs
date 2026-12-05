@@ -165,6 +165,7 @@ fn BottomNavItem(
 }
 
 /// Temporary shell view for routes whose full screens land in F10–F13.
+#[allow(dead_code)]
 #[component]
 pub fn RoutePlaceholderScreen(
     title: String,

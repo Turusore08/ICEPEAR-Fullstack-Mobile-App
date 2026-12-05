@@ -3,10 +3,11 @@ mod routes;
 mod screens;
 
 use dioxus::prelude::*;
-use shared::{Domain, MascotState};
+use shared::Domain;
 
-use crate::routes::{AppRoute, BottomNavBar, NavTab, RoutePlaceholderScreen};
-use crate::screens::{HomeScreen, ListeningScreen, ReadingScreen, WritingScreen};
+use crate::components::widgets::AnswerMap;
+use crate::routes::{AppRoute, BottomNavBar, NavTab};
+use crate::screens::{HomeScreen, ListeningScreen, ReadingScreen, ResultScreen, WritingScreen};
 
 const STYLES: Asset = asset!("/assets/styles.css");
 
@@ -18,6 +19,7 @@ fn main() {
 fn App() -> Element {
     let mut current_route = use_signal(|| AppRoute::Home);
     let mut selected_domain = use_signal(|| Domain::Listening);
+    let mut last_submitted_answers = use_signal(AnswerMap::new);
 
     let active_tab = current_route().active_tab();
 
@@ -38,7 +40,8 @@ fn App() -> Element {
                             ListeningScreen {
                                 test_key,
                                 on_back: move |_| current_route.set(AppRoute::Home),
-                                on_submit: move |_answers| {
+                                on_submit: move |submitted| {
+                                    last_submitted_answers.set(submitted);
                                     current_route.set(AppRoute::Result {
                                         test_key: result_key.clone(),
                                         domain: Domain::Listening,
@@ -53,7 +56,8 @@ fn App() -> Element {
                             ReadingScreen {
                                 test_key,
                                 on_back: move |_| current_route.set(AppRoute::Home),
-                                on_submit: move |_answers| {
+                                on_submit: move |submitted| {
+                                    last_submitted_answers.set(submitted);
                                     current_route.set(AppRoute::Result {
                                         test_key: result_key.clone(),
                                         domain: Domain::Reading,
@@ -62,25 +66,28 @@ fn App() -> Element {
                             }
                         }
                     }
-                    AppRoute::Writing { test_key } => {
+                    AppRoute::Writing { test_key } => rsx! {
+                        WritingScreen {
+                            test_key,
+                            on_back: move |_| current_route.set(AppRoute::Home),
+                            on_finish: move |_| current_route.set(AppRoute::Home),
+                        }
+                    },
+                    AppRoute::Result { test_key, domain } => {
+                        let retry_key = test_key.clone();
                         rsx! {
-                            WritingScreen {
+                            ResultScreen {
                                 test_key,
-                                on_back: move |_| current_route.set(AppRoute::Home),
-                                on_finish: move |_| current_route.set(AppRoute::Home),
+                                domain,
+                                submitted_answers: Some(last_submitted_answers()),
+                                on_retry: move |_| {
+                                    last_submitted_answers.set(AnswerMap::new());
+                                    current_route.set(AppRoute::for_suite(domain, retry_key.clone()));
+                                },
+                                on_back_home: move |_| current_route.set(AppRoute::Home),
                             }
                         }
                     }
-                    AppRoute::Result { test_key, domain } => rsx! {
-                        RoutePlaceholderScreen {
-                            title: format!("{domain:?} Mock Result"),
-                            test_key,
-                            subtitle: "Celebration badge & per-question answer review (lands in F13)."
-                                .to_string(),
-                            mascot_state: MascotState::Celebration,
-                            on_back: move |_| current_route.set(AppRoute::Home),
-                        }
-                    },
                 }
             }
 

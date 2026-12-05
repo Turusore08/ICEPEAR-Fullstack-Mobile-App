@@ -2425,6 +2425,160 @@ a:focus-visible,
   gap: var(--space-sm);
 }
 
+/* ==========================================================================
+   Mock Test Result Celebration & Per-Question Answer Review (F13)
+   ========================================================================== */
+
+.result-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.result-hero__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.result-hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  color: var(--oxford-navy);
+}
+
+.result-hero__title--light {
+  color: var(--surface-white);
+}
+
+.result-hero__score {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--slate-charcoal);
+}
+
+.result-hero__score--light {
+  color: var(--ice-blue-tint);
+}
+
+.result-hero__bar {
+  margin-top: var(--space-sm);
+}
+
+.review-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background-color: var(--border-soft);
+  border: 1.5px solid var(--border-subtle);
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-card {
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  overflow: hidden;
+}
+
+.review-card--correct {
+  border-color: #A7F3D0;
+}
+
+.review-card--review {
+  border-color: var(--glacier-blue);
+}
+
+.review-card__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  color: var(--oxford-navy);
+  text-align: left;
+  cursor: pointer;
+}
+
+.review-card__summary {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--slate-charcoal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.review-status-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.review-status-pill--ok {
+  background-color: var(--correct-bg);
+  color: var(--correct-text);
+}
+
+.review-status-pill--miss {
+  background-color: var(--supportive-bg);
+  color: var(--supportive-text);
+}
+
+.review-card__details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border-soft);
+  background-color: var(--frost-white);
+}
+
+.review-detail-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.review-detail__label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--slate-muted);
+}
+
+.review-detail__val {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--slate-charcoal);
+  text-align: right;
+}
+
+.review-detail__val--key {
+  color: var(--oxford-navy);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .choice-row:hover:not(:disabled),
   .fallback-abcd__btn:hover:not(:disabled),
