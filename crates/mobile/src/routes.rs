@@ -9,6 +9,7 @@ use crate::components::{
 /// Top-level navigation routes across ICEPEAR mobile screens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppRoute {
+    Login,
     Home,
     Listening { test_key: String },
     Reading { test_key: String },
@@ -39,7 +40,7 @@ impl AppRoute {
     /// Maps the current route to its highlighted bottom navigation tab.
     pub fn active_tab(&self) -> NavTab {
         match self {
-            Self::Home => NavTab::Home,
+            Self::Login | Self::Home => NavTab::Home,
             Self::Listening { .. } => NavTab::Listening,
             Self::Reading { .. } => NavTab::Reading,
             Self::Writing { .. } => NavTab::Writing,

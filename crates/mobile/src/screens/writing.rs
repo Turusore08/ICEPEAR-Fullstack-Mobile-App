@@ -1,9 +1,10 @@
 use dioxus::prelude::*;
+use nlp_scorer::{generate_writing_pdf_bytes, WritingPdfDocument};
 use shared::{
-    Domain, MascotState, PublicSection, PublicSuite, WidgetType, WritingScores,
-    WritingSubmissionResponse,
+    Domain, MascotState, PublicSection, PublicSuite, WidgetType, WritingSubmitRequest,
 };
 
+use crate::api::{save_exported_pdf, ApiClient, StoredSession};
 use crate::components::audio_player::format_mm_ss;
 use crate::components::widgets::{
     count_essay_words, essay_min_words, AnswerChange, AnswerMap, EssayEditorWidget, WidgetGroup,
@@ -11,7 +12,7 @@ use crate::components::widgets::{
 };
 use crate::components::{
     BandBadge, BandBadgeVariant, ButtonVariant, Card, CardVariant, FeedbackBanner, FeedbackKind,
-    MascotView, ProgressBar, ProgressVariant, TactileButton,
+    MascotView, TactileButton,
 };
 
 /// Recommended IELTS Academic Writing duration in seconds (`20m` for Task 1, `40m` for Task 2).
@@ -23,11 +24,6 @@ pub const fn recommended_duration_secs(task_number: u8) -> u32 {
     }
 }
 
-/// Rounds a raw average IELTS band score to the nearest `0.5` step clamped to `0.0..=9.0`.
-pub fn round_to_half_band(value: f32) -> f32 {
-    ((value * 2.0).round() / 2.0).clamp(0.0, 9.0)
-}
-
 /// `PartialEq`-enabled view model for one IELTS Academic Writing task (`Task 1` or `Task 2`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WritingTaskView {
@@ -36,6 +32,7 @@ pub struct WritingTaskView {
     pub title: String,
     pub instruction_text: String,
     pub prompt_text: String,
+    pub passage_text: Option<String>,
     pub image_url: Option<String>,
     pub min_words: usize,
     pub recommended_secs: u32,
@@ -51,6 +48,8 @@ impl From<&PublicSection> for WritingTaskView {
         let prompt_text = first_item
             .map(|it| it.prompt_template.clone())
             .unwrap_or_else(|| section.title.clone());
+        let passage_text = Some(section.passage_text.trim().to_string())
+            .filter(|text| !text.is_empty());
         let image_url = first_group.and_then(|g| g.image_url.clone());
         let instruction_text = first_group
             .map(|g| g.instruction_text.clone())
@@ -70,6 +69,7 @@ impl From<&PublicSection> for WritingTaskView {
             title: section.title.clone(),
             instruction_text,
             prompt_text,
+            passage_text,
             image_url,
             min_words: essay_min_words(u16::from(task_number)),
             recommended_secs: recommended_duration_secs(task_number),
@@ -79,40 +79,29 @@ impl From<&PublicSection> for WritingTaskView {
 }
 
 /// Extracts Writing task view models from a loaded [`PublicSuite`].
-#[allow(dead_code)]
 pub fn writing_tasks_from_suite(suite: &PublicSuite) -> Vec<WritingTaskView> {
     suite.sections.iter().map(WritingTaskView::from).collect()
 }
 
-/// Evaluation payload displayed on the AI Band Score result screen (`05B`).
-#[derive(Debug, Clone, PartialEq)]
-pub struct WritingEvaluationView {
+/// Summary of an exported A4 Writing PDF ready to send to an AI or human mentor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PdfExportReceipt {
+    pub section_code: String,
     pub task_number: u8,
     pub word_count: usize,
-    pub scores: WritingScores,
-    pub feedback: Vec<String>,
+    pub min_words: usize,
+    pub saved_path: String,
+    pub size_bytes: usize,
+    pub synced_to_backend: bool,
+    pub included_image: bool,
 }
 
-impl WritingEvaluationView {
-    /// Converts a completed [`WritingSubmissionResponse`] from the backend API into a UI view.
-    #[allow(dead_code)]
-    pub fn from_submission(task_number: u8, resp: &WritingSubmissionResponse) -> Option<Self> {
-        let scores = resp.scores.clone()?;
-        Some(Self {
-            task_number,
-            word_count: resp.word_count,
-            scores,
-            feedback: resp.feedback.clone().unwrap_or_default(),
-        })
-    }
-}
-
-/// Current stage of the Writing practice and AI Band evaluation flow.
-#[derive(Debug, Clone, PartialEq)]
+/// Current stage of the Writing practice and PDF export workflow.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WritingPhase {
     Drafting,
-    Evaluating,
-    Evaluated(WritingEvaluationView),
+    Exporting,
+    Exported(PdfExportReceipt),
 }
 
 /// Builds offline Writing tasks for `test_key`, explicitly preserving the `C18_T1_W`
@@ -130,9 +119,10 @@ pub fn fallback_writing_tasks(test_key: &str) -> Vec<WritingTaskView> {
         section_code: format!("{test_key}_T1"),
         task_number: 1,
         title: "Academic Writing Task 1".to_string(),
-        instruction_text: "You should spend about 20 minutes on this task. Write at least 150 words."
-            .to_string(),
+        instruction_text:
+            "You should spend about 20 minutes on this task. Write at least 150 words.".to_string(),
         prompt_text: task1_prompt.clone(),
+        passage_text: None,
         image_url: Some("/api/media/1WLOd0vA7c3xQxsXtiZBN2gxz4hV84FlG?kind=image".to_string()),
         min_words: essay_min_words(1),
         recommended_secs: recommended_duration_secs(1),
@@ -163,9 +153,10 @@ pub fn fallback_writing_tasks(test_key: &str) -> Vec<WritingTaskView> {
         section_code: format!("{test_key}_T2"),
         task_number: 2,
         title: "Academic Writing Task 2".to_string(),
-        instruction_text: "You should spend about 40 minutes on this task. Write at least 250 words."
-            .to_string(),
+        instruction_text:
+            "You should spend about 40 minutes on this task. Write at least 250 words.".to_string(),
         prompt_text: task2_prompt.clone(),
+        passage_text: None,
         image_url: None,
         min_words: essay_min_words(2),
         recommended_secs: recommended_duration_secs(2),
@@ -182,81 +173,33 @@ pub fn fallback_writing_tasks(test_key: &str) -> Vec<WritingTaskView> {
     vec![task1, task2]
 }
 
-/// Computes a deterministic local preview score until `F20`/`F21` wire live `nlp-scorer` polling.
-pub fn preview_writing_evaluation(task_number: u8, essay_text: &str) -> WritingEvaluationView {
-    let word_count = count_essay_words(essay_text);
-    let min_words = essay_min_words(u16::from(task_number));
-    let paragraphs = essay_text
-        .split('\n')
-        .filter(|line| !line.trim().is_empty())
-        .count();
-
-    let task_score = if word_count >= min_words + 40 {
-        8.0
-    } else if word_count >= min_words {
-        7.5
-    } else if word_count >= min_words / 2 {
-        6.0
-    } else {
-        5.0
+/// Generates an A4 PDF locally for offline Writing exports when the backend is unavailable.
+pub fn build_local_writing_pdf(
+    test_key: &str,
+    task: &WritingTaskView,
+    essay_text: &str,
+    target_band: Option<f32>,
+) -> Result<Vec<u8>, String> {
+    let doc = WritingPdfDocument {
+        test_key: test_key.to_string(),
+        section_code: task.section_code.clone(),
+        task_number: task.task_number,
+        exported_at: "Local Export".to_string(),
+        target_band,
+        prompt_text: task.prompt_text.clone(),
+        passage_text: task.passage_text.clone(),
+        essay_text: essay_text.to_string(),
+        image: None,
     };
-    let coherence_score = if paragraphs >= 3 && word_count >= min_words {
-        7.5
-    } else if paragraphs >= 2 {
-        6.5
-    } else {
-        5.5
-    };
-    let lexical_score = if word_count >= min_words { 7.5 } else { 6.0 };
-    let grammar_score = if word_count >= min_words { 7.0 } else { 6.0 };
-    let overall_band =
-        round_to_half_band((task_score + coherence_score + lexical_score + grammar_score) / 4.0);
-
-    let mut feedback = Vec::new();
-    if word_count < min_words {
-        feedback.push(format!(
-            "Word count is {word_count}/{min_words}. Expand key comparisons to avoid a length penalty."
-        ));
-    } else {
-        feedback.push(format!(
-            "Strong length compliance ({word_count} words meets the {min_words}-word target)."
-        ));
-    }
-    if paragraphs < 3 {
-        feedback.push(
-            "Organize your response into clear introduction, overview, and body paragraphs for higher Coherence & Cohesion."
-                .to_string(),
-        );
-    } else {
-        feedback.push(
-            "Clear paragraph structure supports smooth progression of ideas across the response."
-                .to_string(),
-        );
-    }
-    feedback.push(
-        "Vary complex sentence structures and academic collocations to push Grammatical Range & Lexical Resource toward Band 8.0+."
-            .to_string(),
-    );
-
-    WritingEvaluationView {
-        task_number,
-        word_count,
-        scores: WritingScores {
-            task_achievement_or_response: task_score,
-            coherence_and_cohesion: coherence_score,
-            lexical_resource: lexical_score,
-            grammatical_range_and_accuracy: grammar_score,
-            overall_band,
-        },
-        feedback,
-    }
+    generate_writing_pdf_bytes(&doc).map_err(|e| e.to_string())
 }
 
-/// IELTS Academic Writing practice & AI Band Score evaluation screen (`04`, `05A`, `05B`).
+/// IELTS Academic Writing practice & A4 PDF Export screen (for AI / mentor review).
 #[component]
 pub fn WritingScreen(
     test_key: String,
     #[props(optional)] tasks_override: Option<Vec<WritingTaskView>>,
+    #[props(optional)] session: Option<StoredSession>,
     #[props(optional)] media_base_url: Option<String>,
     on_back: EventHandler<()>,
     on_finish: EventHandler<()>,
@@ -265,6 +208,7 @@ pub fn WritingScreen(
     let mut active_task_idx = use_signal(|| 0usize);
     let mut phase = use_signal(|| WritingPhase::Drafting);
     let mut answers = use_signal(AnswerMap::new);
+    let mut export_error = use_signal(|| Option::<String>::None);
     let mut timer_running = use_signal(|| false);
     let mut remaining_secs = use_signal(|| {
         tasks
@@ -326,6 +270,7 @@ pub fn WritingScreen(
                                     onclick: move |_| {
                                         active_task_idx.set(idx);
                                         phase.set(WritingPhase::Drafting);
+                                        export_error.set(None);
                                         timer_running.set(false);
                                         remaining_secs.set(rec_secs);
                                     },
@@ -346,6 +291,14 @@ pub fn WritingScreen(
                 }
             }
 
+            if let Some(err) = export_error() {
+                FeedbackBanner {
+                    kind: FeedbackKind::Supportive,
+                    title: "Export Notice".to_string(),
+                    message: err,
+                }
+            }
+
             if let Some(task) = active_task {
                 match phase() {
                     WritingPhase::Drafting => {
@@ -356,7 +309,9 @@ pub fn WritingScreen(
                             .cloned()
                             .unwrap_or_default();
                         let word_count = count_essay_words(&draft_text);
-                        let task_num = task.task_number;
+                        let task_for_export = task.clone();
+                        let suite_key_for_export = test_key.clone();
+                        let session_for_export = session.clone();
                         let rec_secs = task.recommended_secs;
                         let running = timer_running();
                         let secs_left = remaining_secs();
@@ -435,152 +390,186 @@ pub fn WritingScreen(
                                 disabled: word_count == 0,
                                 onclick: move |_| {
                                     timer_running.set(false);
-                                    phase.set(WritingPhase::Evaluating);
+                                    export_error.set(None);
+                                    phase.set(WritingPhase::Exporting);
+
+                                    let task_snap = task_for_export.clone();
+                                    let key_snap = suite_key_for_export.clone();
+                                    let sess_snap = session_for_export.clone();
+                                    let essay_snap = draft_text.clone();
+
+                                    spawn(async move {
+                                        let wc = count_essay_words(&essay_snap);
+                                        let mut synced = false;
+                                        let mut included_image = false;
+
+                                        let pdf_result: Result<Vec<u8>, String> =
+                                            if let Some(sess) = sess_snap {
+                                                let client = ApiClient::new(sess.base_url);
+                                                let req = WritingSubmitRequest {
+                                                    test_key: key_snap.clone(),
+                                                    section_code: task_snap.section_code.clone(),
+                                                    task_number: task_snap.task_number,
+                                                    essay_text: essay_snap.clone(),
+                                                };
+                                                match client
+                                                    .submit_writing(&sess.access_token, &req)
+                                                    .await
+                                                {
+                                                    Ok(saved) => {
+                                                        synced = true;
+                                                        included_image =
+                                                            task_snap.image_url.is_some();
+                                                        match client
+                                                            .download_writing_pdf(
+                                                                &sess.access_token,
+                                                                &saved.pdf_url,
+                                                            )
+                                                            .await
+                                                        {
+                                                            Ok(bytes) => Ok(bytes),
+                                                            Err(_) => build_local_writing_pdf(
+                                                                &key_snap,
+                                                                &task_snap,
+                                                                &essay_snap,
+                                                                Some(sess.user.target_band),
+                                                            ),
+                                                        }
+                                                    }
+                                                    Err(_) => build_local_writing_pdf(
+                                                        &key_snap,
+                                                        &task_snap,
+                                                        &essay_snap,
+                                                        Some(sess.user.target_band),
+                                                    ),
+                                                }
+                                            } else {
+                                                build_local_writing_pdf(
+                                                    &key_snap,
+                                                    &task_snap,
+                                                    &essay_snap,
+                                                    Some(8.0),
+                                                )
+                                            };
+
+                                        match pdf_result.and_then(|bytes| {
+                                            let size_bytes = bytes.len();
+                                            save_exported_pdf(&task_snap.section_code, &bytes)
+                                                .map(|path| (path, size_bytes))
+                                                .map_err(|e| e.to_string())
+                                        }) {
+                                            Ok((path, size_bytes)) => {
+                                                phase.set(WritingPhase::Exported(PdfExportReceipt {
+                                                    section_code: task_snap.section_code,
+                                                    task_number: task_snap.task_number,
+                                                    word_count: wc,
+                                                    min_words: task_snap.min_words,
+                                                    saved_path: path.display().to_string(),
+                                                    size_bytes,
+                                                    synced_to_backend: synced,
+                                                    included_image,
+                                                }));
+                                            }
+                                            Err(err) => {
+                                                export_error.set(Some(err));
+                                                phase.set(WritingPhase::Drafting);
+                                            }
+                                        }
+                                    });
                                 },
-                                "Submit Task {task_num} for AI Band Score"
+                                "Save & Export PDF for AI / Mentor"
                             }
                         }
                     }
-                    WritingPhase::Evaluating => {
-                        let task_num = task.task_number;
-                        let draft_snapshot = answers()
-                            .get(&u16::from(task_num))
-                            .and_then(|vals| vals.first())
-                            .cloned()
-                            .unwrap_or_default();
-
-                        rsx! {
-                            Card { variant: CardVariant::Tinted,
-                                div { class: "writing-loading-stage",
-                                    MascotView {
-                                        state: MascotState::SupportiveThinking,
-                                        size: 112,
-                                        show_halo: true,
-                                        caption: Some(
-                                            "Reviewing your response across all 4 IELTS criteria..."
-                                                .to_string(),
-                                        ),
+                    WritingPhase::Exporting => rsx! {
+                        Card { variant: CardVariant::Tinted,
+                            div { class: "writing-loading-stage",
+                                MascotView {
+                                    state: MascotState::SupportiveThinking,
+                                    size: 112,
+                                    show_halo: true,
+                                    caption: Some(
+                                        "Formatting your A4 PDF with prompt, image & essay..."
+                                            .to_string(),
+                                    ),
+                                }
+                                h2 { class: "writing-loading__title",
+                                    "Building Your IELTS Writing PDF"
+                                }
+                                ul { class: "rubric-checklist",
+                                    li { class: "rubric-checklist__item",
+                                        "1. Task Prompt & Reference Passage"
                                     }
-                                    h2 { class: "writing-loading__title",
-                                        "AI Band Evaluation in Progress"
+                                    li { class: "rubric-checklist__item",
+                                        "2. Task Visual Stimulus Image (when present)"
                                     }
-                                    ul { class: "rubric-checklist",
-                                        li { class: "rubric-checklist__item",
-                                            if task_num == 1 {
-                                                "Task Achievement (TA)"
-                                            } else {
-                                                "Task Response (TR)"
-                                            }
-                                        }
-                                        li { class: "rubric-checklist__item",
-                                            "Coherence & Cohesion (CC)"
-                                        }
-                                        li { class: "rubric-checklist__item",
-                                            "Lexical Resource (LR)"
-                                        }
-                                        li { class: "rubric-checklist__item",
-                                            "Grammatical Range & Accuracy (GRA)"
-                                        }
+                                    li { class: "rubric-checklist__item",
+                                        "3. Candidate Essay Response & Word Count"
+                                    }
+                                    li { class: "rubric-checklist__item",
+                                        "4. 4-Criterion Mentor / AI Grading Rubric Box"
                                     }
                                 }
                             }
-
-                            TactileButton {
-                                variant: ButtonVariant::AmberCta,
-                                full_width: true,
-                                onclick: move |_| {
-                                    let eval = preview_writing_evaluation(task_num, &draft_snapshot);
-                                    phase.set(WritingPhase::Evaluated(eval));
-                                },
-                                "View AI Band Score"
-                            }
-                            TactileButton {
-                                variant: ButtonVariant::Secondary,
-                                full_width: true,
-                                onclick: move |_| phase.set(WritingPhase::Drafting),
-                                "Back to Draft"
-                            }
                         }
-                    }
-                    WritingPhase::Evaluated(eval) => {
-                        let overall = eval.scores.overall_band;
-                        let ta_label = if eval.task_number == 1 {
-                            "Task Achievement (TA)"
-                        } else {
-                            "Task Response (TR)"
-                        };
-                        let criteria = [
-                            (ta_label, eval.scores.task_achievement_or_response),
-                            ("Coherence & Cohesion (CC)", eval.scores.coherence_and_cohesion),
-                            ("Lexical Resource (LR)", eval.scores.lexical_resource),
-                            (
-                                "Grammatical Range & Accuracy (GRA)",
-                                eval.scores.grammatical_range_and_accuracy,
-                            ),
-                        ];
-
+                    },
+                    WritingPhase::Exported(receipt) => {
+                        let kb = (receipt.size_bytes as f32) / 1024.0;
                         rsx! {
                             Card { variant: CardVariant::Navy,
                                 div { class: "writing-score-hero",
                                     MascotView {
-                                        state: if overall >= 7.5 {
-                                            MascotState::Celebration
-                                        } else {
-                                            MascotState::IdleWelcome
-                                        },
+                                        state: MascotState::Celebration,
                                         size: 88,
                                         show_halo: true,
                                     }
                                     div { class: "writing-score-hero__copy",
                                         span { class: "writing-score-hero__eyebrow",
-                                            "Task {eval.task_number} · {eval.word_count} words"
+                                            "Task {receipt.task_number} · {receipt.word_count} / {receipt.min_words} words"
                                         }
-                                        h2 { class: "writing-score-hero__band tabular-nums",
-                                            "Overall Band {overall:.1}"
+                                        h2 { class: "writing-score-hero__band",
+                                            "Writing PDF Saved!"
                                         }
                                         BandBadge {
-                                            band: overall,
-                                            variant: BandBadgeVariant::for_band(overall),
+                                            band: 8.0,
+                                            label: Some(format!("{kb:.1} KB PDF · Target")),
+                                            variant: BandBadgeVariant::HighScore,
                                         }
                                     }
                                 }
+                            }
+
+                            FeedbackBanner {
+                                kind: FeedbackKind::Correct,
+                                title: if receipt.synced_to_backend {
+                                    "Saved to Backend & Exported Locally".to_string()
+                                } else {
+                                    "Exported Locally (Offline Mode)".to_string()
+                                },
+                                message: "Attach this A4 PDF directly in Gemini, ChatGPT, or send it to your IELTS mentor for detailed Band feedback.".to_string(),
                             }
 
                             Card {
-                                div { class: "rubric-grid",
-                                    h3 { class: "rubric-grid__title",
-                                        "4-Criterion IELTS Rubric Breakdown"
+                                div { class: "pdf-receipt-details",
+                                    div { class: "review-detail-row",
+                                        span { class: "review-detail__label", "Section" }
+                                        span { class: "review-detail__val", "{receipt.section_code}" }
                                     }
-                                    for (criterion_label, score) in criteria {
-                                        div {
-                                            key: "{criterion_label}",
-                                            class: "rubric-row",
-                                            ProgressBar {
-                                                value: (score / 9.0) * 100.0,
-                                                variant: if score >= 8.0 {
-                                                    ProgressVariant::AmberHighBand
-                                                } else {
-                                                    ProgressVariant::Glacier
-                                                },
-                                                label: criterion_label.to_string(),
-                                                value_text: format!("{score:.1} / 9.0"),
+                                    div { class: "review-detail-row",
+                                        span { class: "review-detail__label", "Visual Stimulus" }
+                                        span { class: "review-detail__val",
+                                            if receipt.included_image {
+                                                "Embedded in PDF"
+                                            } else {
+                                                "Text prompt only"
                                             }
                                         }
                                     }
-                                }
-                            }
-
-                            div { class: "writing-feedback-list",
-                                for (idx, item_copy) in eval.feedback.iter().enumerate() {
-                                    FeedbackBanner {
-                                        key: "fb-{idx}",
-                                        kind: if idx == 0 && overall >= 7.0 {
-                                            FeedbackKind::Correct
-                                        } else {
-                                            FeedbackKind::Supportive
-                                        },
-                                        title: format!("Coaching Note {}", idx + 1),
-                                        message: item_copy.clone(),
+                                    div { class: "review-detail-row",
+                                        span { class: "review-detail__label", "Saved PDF Path" }
+                                        span { class: "review-detail__val review-detail__val--path",
+                                            "{receipt.saved_path}"
+                                        }
                                     }
                                 }
                             }
@@ -594,7 +583,7 @@ pub fn WritingScreen(
                                 TactileButton {
                                     variant: ButtonVariant::AmberCta,
                                     onclick: move |_| on_finish.call(()),
-                                    "Save & Finish"
+                                    "Back to Catalog"
                                 }
                             }
                         }
@@ -645,26 +634,18 @@ mod tests {
     }
 
     #[test]
-    fn evaluates_four_criteria_and_rounds_overall_band_to_half_steps() {
-        assert_eq!(round_to_half_band(7.125), 7.0);
-        assert_eq!(round_to_half_band(7.25), 7.5);
-        assert_eq!(round_to_half_band(7.74), 7.5);
-        assert_eq!(round_to_half_band(7.76), 8.0);
-
-        let long_essay = format!(
-            "{}\n\n{}\n\n{}",
-            "word ".repeat(60),
-            "analysis ".repeat(60),
-            "comparison ".repeat(60),
-        );
-        let eval = preview_writing_evaluation(1, &long_essay);
-        assert_eq!(eval.word_count, 180);
-        assert!(eval.scores.overall_band >= 7.0);
-        assert_eq!((eval.scores.overall_band * 2.0).fract(), 0.0);
-        assert!(!eval.feedback.is_empty());
-
-        let short_eval = preview_writing_evaluation(2, "Short draft text.");
-        assert!(short_eval.scores.overall_band < eval.scores.overall_band);
-        assert!(short_eval.feedback[0].contains("length penalty"));
+    fn builds_valid_local_a4_pdf_bytes_for_offline_export() {
+        let tasks = fallback_writing_tasks("C19_T1_W");
+        let pdf = build_local_writing_pdf(
+            "C19_T1_W",
+            &tasks[0],
+            "The line chart compares five social centre activities in Melbourne between 2000 and 2020.",
+            Some(8.0),
+        )
+        .expect("local PDF should generate");
+        assert!(pdf.starts_with(b"%PDF-1.7"));
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(text.contains("C19_T1_W_T1"));
+        assert!(text.contains("Melbourne"));
     }
 }

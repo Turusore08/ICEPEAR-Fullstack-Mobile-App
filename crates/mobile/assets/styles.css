@@ -2579,6 +2579,87 @@ a:focus-visible,
   color: var(--oxford-navy);
 }
 
+/* ==========================================================================
+   Owner Login, Header Sync Pill & Writing PDF Export Receipt (F21)
+   ========================================================================== */
+
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auth-pill-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.auth-pill-btn--accent {
+  border-color: var(--glacier-blue);
+  background-color: var(--ice-blue-tint);
+}
+
+.login-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  justify-content: center;
+  flex: 1;
+}
+
+.login-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.login-hero__sub {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--slate-charcoal);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field__label {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  color: var(--oxford-navy);
+}
+
+.pdf-receipt-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-detail__val--path {
+  font-size: var(--text-xs);
+  word-break: break-all;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .choice-row:hover:not(:disabled),
   .fallback-abcd__btn:hover:not(:disabled),

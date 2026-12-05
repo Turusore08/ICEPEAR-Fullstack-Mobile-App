@@ -1,8 +1,10 @@
 use dioxus::prelude::*;
 use shared::{domain_sort_rank, BookSortOrder, Domain, MascotState, SuiteSummary};
 
+use crate::api::StoredSession;
 use crate::components::{
-    BandBadge, BandBadgeVariant, Card, CardVariant, MascotView, ProgressBar, ProgressVariant,
+    BandBadge, BandBadgeVariant, Card, CardVariant, FeedbackBanner, FeedbackKind, MascotView,
+    ProgressBar, ProgressVariant,
 };
 use crate::routes::AppRoute;
 
@@ -111,16 +113,50 @@ fn suite_meta_copy(suite: &SuiteSummary) -> String {
 #[component]
 pub fn HomeScreen(
     selected_domain: Signal<Domain>,
+    #[props(optional)] catalog_override: Option<Vec<SuiteSummary>>,
+    #[props(optional)] session: Option<StoredSession>,
+    #[props(default = false)] is_loading: bool,
+    #[props(optional)] network_error: Option<String>,
+    on_open_login: EventHandler<()>,
+    on_logout: EventHandler<()>,
     on_navigate: EventHandler<AppRoute>,
 ) -> Element {
     let mut selected_book = use_signal(|| Option::<u16>::None);
     let mut book_order = use_signal(|| BookSortOrder::Descending);
 
-    let catalog = default_cambridge_catalog(book_order());
+    let mut catalog =
+        catalog_override.unwrap_or_else(|| default_cambridge_catalog(book_order()));
+    sort_suite_summaries(&mut catalog, book_order());
     let visible_suites = filter_catalog(&catalog, selected_domain(), selected_book());
-    let target_band = 8.0_f32;
-    let current_band = 7.5_f32;
+
+    let (owner_greeting, target_band, current_band, progress_meta) = match &session {
+        Some(sess) => {
+            let avg = sess
+                .user
+                .progress
+                .average_listening_band
+                .or(sess.user.progress.average_reading_band)
+                .unwrap_or(7.5);
+            (
+                format!("Welcome back, {}", sess.user.name),
+                sess.user.target_band,
+                avg,
+                format!(
+                    "{} completed · {} suites synced",
+                    sess.user.progress.completed_attempts,
+                    catalog.len()
+                ),
+            )
+        }
+        None => (
+            "Ready for today's practice?".to_string(),
+            8.0_f32,
+            7.5_f32,
+            "Offline Preview · 48 Suites".to_string(),
+        ),
+    };
     let domain_count = visible_suites.len();
+    let is_signed_in = session.is_some();
 
     rsx! {
         div { class: "home-screen",
@@ -133,10 +169,47 @@ pub fn HomeScreen(
                     }
                     div { class: "brand-lockup__text",
                         h1 { class: "app-title", "ICEPEAR" }
-                        span { class: "brand-subtitle", "IELTS Academic Personal" }
+                        span { class: "brand-subtitle",
+                            if is_signed_in {
+                                "Synced to Backend"
+                            } else {
+                                "IELTS Academic Personal"
+                            }
+                        }
                     }
                 }
-                BandBadge { band: target_band, variant: BandBadgeVariant::Target }
+                div { class: "header-actions",
+                    if is_signed_in {
+                        button {
+                            r#type: "button",
+                            class: "auth-pill-btn",
+                            onclick: move |_| on_logout.call(()),
+                            "Sign Out"
+                        }
+                    } else {
+                        button {
+                            r#type: "button",
+                            class: "auth-pill-btn auth-pill-btn--accent",
+                            onclick: move |_| on_open_login.call(()),
+                            "Sign In"
+                        }
+                    }
+                    BandBadge { band: target_band, variant: BandBadgeVariant::Target }
+                }
+            }
+
+            if is_loading {
+                FeedbackBanner {
+                    kind: FeedbackKind::Supportive,
+                    title: "Syncing with ICEPEAR Backend...".to_string(),
+                    message: "Loading live suite content and saving your session.".to_string(),
+                }
+            } else if let Some(err) = network_error {
+                FeedbackBanner {
+                    kind: FeedbackKind::Supportive,
+                    title: "Offline Fallback Active".to_string(),
+                    message: err,
+                }
             }
 
             Card { variant: CardVariant::Tinted,
@@ -148,7 +221,7 @@ pub fn HomeScreen(
                     }
                     div { class: "welcome-hero__copy",
                         p { class: "welcome-hero__eyebrow", "Boreas says hi" }
-                        h2 { class: "welcome-hero__heading", "Ready for today's practice?" }
+                        h2 { class: "welcome-hero__heading", "{owner_greeting}" }
                         p { class: "welcome-hero__sub",
                             "Cambridge 16–19 tests are organized and ready."
                         }
@@ -160,10 +233,10 @@ pub fn HomeScreen(
                         BandBadge { band: current_band }
                     }
                     ProgressBar {
-                        value: (current_band / target_band) * 100.0,
+                        value: (current_band / target_band.max(1.0)) * 100.0,
                         variant: ProgressVariant::AmberHighBand,
                         label: format!("Target Band {target_band:.1}"),
-                        value_text: "Cambridge 16–19 · 48 Suites".to_string(),
+                        value_text: progress_meta,
                     }
                 }
             }
