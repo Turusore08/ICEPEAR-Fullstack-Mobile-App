@@ -2,9 +2,10 @@ use tokio::net::TcpListener;
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 
+use backend::auth::{AuthState, TokenService};
 use backend::config::AppConfig;
 use backend::db::{bootstrap_database, OwnerSeedOutcome};
-use backend::build_core_router;
+use backend::build_app_router;
 
 #[tokio::main]
 async fn main() {
@@ -22,7 +23,7 @@ async fn main() {
         }
     };
 
-    let (_pool, seed_outcome) = match bootstrap_database(&config).await {
+    let (pool, seed_outcome) = match bootstrap_database(&config).await {
         Ok(res) => res,
         Err(err) => {
             error!("database bootstrap failed: {err}");
@@ -56,7 +57,8 @@ async fn main() {
     };
 
     info!(%bind_addr, "ICEPEAR backend listening");
-    let app = build_core_router();
+    let auth_state = AuthState::from_pg_pool(pool, TokenService::from_env_or_ephemeral());
+    let app = build_app_router(auth_state);
     if let Err(err) = axum::serve(listener, app).await {
         error!("HTTP server exited with error: {err}");
         std::process::exit(1);
