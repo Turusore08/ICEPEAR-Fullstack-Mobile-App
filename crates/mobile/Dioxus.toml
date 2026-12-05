@@ -23,6 +23,7 @@ identifier = "com.icepear.ielts"
 min_sdk = 26
 target_sdk = 35
 compile_sdk = 35
+proguard_rules = ["android/proguard-rules.pro"]
 
 [android.application]
 supports_rtl = true

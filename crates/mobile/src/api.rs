@@ -310,6 +310,19 @@ async fn parse_error_response(res: reqwest::Response) -> ApiClientError {
 
 /// Resolves the app's local storage directory for tokens and exported Writing PDFs.
 pub fn local_app_data_dir() -> PathBuf {
+    #[cfg(target_os = "android")]
+    {
+        for candidate in [
+            "/data/user/0/com.icepear.ielts/files",
+            "/data/data/com.icepear.ielts/files",
+        ] {
+            let base = PathBuf::from(candidate);
+            if base.exists() || fs::create_dir_all(&base).is_ok() {
+                return base.join("icepear");
+            }
+        }
+    }
+
     if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
         if !xdg.trim().is_empty() {
             return PathBuf::from(xdg).join("icepear");
