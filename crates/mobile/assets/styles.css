@@ -1268,6 +1268,254 @@ a:focus-visible,
 }
 
 /* ==========================================================================
+   IELTS Question Widgets: Choice, Matching, Word-Bank & dataIncomplete (F08)
+   ========================================================================== */
+
+.widget-question-header--spread {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.pair-counter {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--slate-charcoal);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pair-counter--complete {
+  background-color: var(--ice-blue-tint);
+  border-color: var(--glacier-blue);
+  color: var(--oxford-navy);
+}
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 var(--depth-card) 0 0 var(--border-soft);
+  transform: translateY(0);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.choice-row--active {
+  background-color: var(--ice-blue-tint);
+  border-color: var(--glacier-blue);
+  box-shadow: 0 var(--depth-card) 0 0 var(--glacier-blue-deep);
+}
+
+.choice-row:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.choice-row:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.choice-row__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--surface-white);
+  flex-shrink: 0;
+}
+
+.choice-row--active .choice-row__check {
+  border-color: var(--oxford-navy);
+  background-color: var(--oxford-navy);
+}
+
+.choice-row__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background-color: var(--frost-white);
+  border: 1.5px solid var(--border-subtle);
+  color: var(--oxford-navy);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.choice-row--active .choice-row__key {
+  background-color: var(--oxford-navy);
+  border-color: var(--oxford-navy);
+  color: var(--surface-white);
+}
+
+.choice-row__label {
+  flex: 1;
+  line-height: var(--leading-normal);
+  color: var(--slate-charcoal);
+}
+
+.choice-row--active .choice-row__label {
+  color: var(--oxford-navy);
+  font-weight: 700;
+}
+
+.data-incomplete-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--warning-border);
+  background-color: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.data-incomplete-banner__icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.data-incomplete-banner__text {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  font-weight: 600;
+}
+
+.fallback-abcd-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.fallback-abcd__btn {
+  min-height: 48px;
+  min-width: var(--touch-min);
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 var(--depth-card) 0 0 var(--border-subtle);
+  transform: translateY(0);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.fallback-abcd__btn--active {
+  background-color: var(--ice-blue-tint);
+  border-color: var(--glacier-blue);
+  box-shadow: 0 var(--depth-card) 0 0 var(--glacier-blue-deep);
+}
+
+.fallback-abcd__btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.select-wrap {
+  width: 100%;
+}
+
+.tactile-select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 2px 0 0 var(--border-soft);
+}
+
+.tactile-select:focus {
+  outline: none;
+  border-color: var(--glacier-blue);
+  box-shadow: 0 2px 0 0 var(--glacier-blue-deep);
+}
+
+.word-bank-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #BAE6FD;
+  background-color: #F0F9FF;
+}
+
+.word-bank-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.word-bank-chip--used {
+  opacity: 0.55;
+  text-decoration: line-through;
+  background-color: var(--border-soft);
+}
+
+.inline-blank__select {
+  min-width: 132px;
+  max-width: 220px;
+  min-height: 40px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--oxford-navy);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .choice-row:hover:not(:disabled),
+  .fallback-abcd__btn:hover:not(:disabled) {
+    border-color: var(--glacier-blue);
+  }
+}
+
+/* ==========================================================================
    Reduced Motion (Mandatory per DESIGN_REF.md & GSM.md)
    ========================================================================== */
 
@@ -1278,7 +1526,9 @@ a:focus-visible,
   .mascot-stage,
   .domain-tab,
   .bottom-nav__item,
-  .segmented-tri__btn {
+  .segmented-tri__btn,
+  .choice-row,
+  .fallback-abcd__btn {
     transition: none;
   }
 
@@ -1286,7 +1536,9 @@ a:focus-visible,
   .ice-card--interactive:active,
   .domain-tab:active,
   .bottom-nav__item:active,
-  .segmented-tri__btn:active:not(:disabled) {
+  .segmented-tri__btn:active:not(:disabled),
+  .choice-row:active:not(:disabled),
+  .fallback-abcd__btn:active:not(:disabled) {
     transform: none;
   }
 

@@ -1,9 +1,16 @@
+pub mod choice_and_matching;
 pub mod text_and_segmented;
 
 use std::collections::BTreeMap;
 
 use shared::{Item, OptionItem, PublicItem};
 
+#[allow(unused_imports)]
+pub use choice_and_matching::{
+    fallback_abcd_options, format_question_range, format_shared_option, resolve_mcq_options,
+    toggle_pair_selection, FillInWordBankSelectWidget, MatchingDropdownWidget,
+    McqPairCheckboxWidget, McqSingleRadioWidget,
+};
 #[allow(unused_imports)]
 pub use text_and_segmented::{
     parse_prompt_lines, FillInInlineTextWidget, PromptSegment, ShortAnswerTextWidget,
