@@ -1086,6 +1086,188 @@ a:focus-visible,
 }
 
 /* ==========================================================================
+   IELTS Question Widgets: Fill-In Inline, Short Answer, TFNG/YNNG (F07)
+   ========================================================================== */
+
+.widget-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.widget-question-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.q-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--ice-blue-tint);
+  border: 1.5px solid var(--glacier-blue);
+  color: var(--oxford-navy);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.widget-prompt {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--oxford-navy);
+  font-weight: 500;
+}
+
+.widget-fill-inline {
+  gap: 8px;
+}
+
+.fill-inline__spacer {
+  height: 8px;
+}
+
+.fill-inline__line {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.75;
+  color: var(--slate-charcoal);
+}
+
+.inline-blank {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  margin: 2px 4px;
+  padding: 0 8px 0 4px;
+  min-height: var(--touch-min);
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  box-shadow: 0 2px 0 0 var(--border-soft);
+}
+
+.inline-blank:focus-within {
+  border-color: var(--glacier-blue);
+  background-color: var(--surface-white);
+  box-shadow: 0 2px 0 0 var(--glacier-blue-deep);
+}
+
+.inline-blank--filled {
+  border-color: var(--glacier-blue);
+  background-color: #F0F9FF;
+}
+
+.inline-blank__qnum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background-color: var(--oxford-navy);
+  color: var(--surface-white);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.inline-blank__input {
+  width: 128px;
+  min-width: 112px;
+  min-height: 40px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--oxford-navy);
+  font-family: var(--font-body);
+  font-size: 16px; /* Prevents mobile Safari/Android zoom */
+  font-weight: 700;
+}
+
+.tactile-text-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 2px 0 0 var(--border-soft);
+}
+
+.tactile-text-input:focus {
+  outline: none;
+  border-color: var(--glacier-blue);
+  box-shadow: 0 2px 0 0 var(--glacier-blue-deep);
+}
+
+.tactile-text-input:disabled,
+.inline-blank__input:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.segmented-tri {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.segmented-tri__btn {
+  min-height: 48px;
+  min-width: var(--touch-min);
+  padding: 8px 6px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 var(--depth-card) 0 0 var(--border-subtle);
+  transform: translateY(0);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.segmented-tri__btn--active {
+  background-color: var(--ice-blue-tint);
+  border-color: var(--glacier-blue);
+  color: var(--oxford-navy);
+  box-shadow: 0 var(--depth-card) 0 0 var(--glacier-blue-deep);
+}
+
+.segmented-tri__btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.segmented-tri__btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segmented-tri__btn:hover:not(:disabled) {
+    border-color: var(--glacier-blue);
+  }
+}
+
+/* ==========================================================================
    Reduced Motion (Mandatory per DESIGN_REF.md & GSM.md)
    ========================================================================== */
 
@@ -1095,14 +1277,16 @@ a:focus-visible,
   .progress-fill,
   .mascot-stage,
   .domain-tab,
-  .bottom-nav__item {
+  .bottom-nav__item,
+  .segmented-tri__btn {
     transition: none;
   }
 
   .tactile-btn:active:not(:disabled),
   .ice-card--interactive:active,
   .domain-tab:active,
-  .bottom-nav__item:active {
+  .bottom-nav__item:active,
+  .segmented-tri__btn:active:not(:disabled) {
     transform: none;
   }
 
