@@ -1,0 +1,22 @@
+{
+  "rowOverrides": {
+    "94": {
+      "normalizedCode": "C19_T2_W_T1",
+      "taskNumber": 1,
+      "reason": "Baris 94 tertulis C19_T2_W_T2 namun berisi ESSAY TASK 1 dan gambar harbour plans."
+    },
+    "293": {
+      "normalizedCode": "C18_T1_W_T1",
+      "taskNumber": 1,
+      "reason": "Baris 293 berada setelah C18_T1_R_P3 (Test 1) dan menduplikasi code C18_T2_W_P1 milik baris 245."
+    }
+  },
+  "codePatternFixes": {
+    "C18_T2_W_P1": "C18_T2_W_T1",
+    "C18_T2_W_P2": "C18_T2_W_T2",
+    "C18_T3_W_P1": "C18_T3_W_T1",
+    "C18_T3_W_P2": "C18_T3_W_T2",
+    "C18_T4_W_P1": "C18_T4_W_T1",
+    "C18_T4_W_P2": "C18_T4_W_T2"
+  }
+}

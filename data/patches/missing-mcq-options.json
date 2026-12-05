@@ -1,0 +1,7 @@
+{
+  "C18_T3_R_P3": {
+    "affectedRowIndices": [333, 334, 335, 336],
+    "warningMessage": "Teks opsi A–D tidak tersedia pada dataset CSV sumber (baris 333–336 salah dilabeli SHORT_ANSWER tanpa kolom A–D). Pilih huruf A–D sesuai lembar soal cetak.",
+    "fallbackKeys": ["A", "B", "C", "D"]
+  }
+}

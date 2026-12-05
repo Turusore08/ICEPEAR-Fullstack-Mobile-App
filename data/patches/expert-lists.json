@@ -1,0 +1,21 @@
+{
+  "C19_T3_R_P2": {
+    "instruction": "Match each statement with the correct expert, A-D.",
+    "options": [
+      { "key": "A", "label": "Matthew McCartney" },
+      { "key": "B", "label": "Pieter van Eijk" },
+      { "key": "C", "label": "Marcel Silvius" },
+      { "key": "D", "label": "Dave Tickner" }
+    ]
+  },
+  "C19_T4_R_P2": {
+    "instruction": "Match each statement with the correct person or people, A-E.",
+    "options": [
+      { "key": "A", "label": "Professor Mat Upton" },
+      { "key": "B", "label": "Julie Hunter, Julian Aguon and Pradeep Singh" },
+      { "key": "C", "label": "Dr Jon Copley" },
+      { "key": "D", "label": "Mike Johnston" },
+      { "key": "E", "label": "Verena Tunnicliffe" }
+    ]
+  }
+}
