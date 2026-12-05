@@ -487,18 +487,235 @@ a:focus-visible,
 }
 
 /* ==========================================================================
+   Boreas / Pip Mascot Component (icon/GSM.md + 5 MascotState animations)
+   ========================================================================== */
+
+.mascot-wrapper {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: 100%;
+}
+
+.mascot-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: content-box;
+  border-radius: 50%;
+  transition:
+    transform var(--duration-normal) var(--ease-out),
+    opacity var(--duration-normal) var(--ease-out);
+}
+
+.mascot-stage--halo {
+  background: radial-gradient(circle at 50% 42%, var(--surface-white) 0%, var(--ice-blue-tint) 82%);
+  border: 2px solid #BAE6FD;
+  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.10);
+}
+
+.mascot-stage--celebration.mascot-stage--halo {
+  background: radial-gradient(circle at 50% 42%, var(--surface-white) 0%, var(--amber-tint) 85%);
+  border-color: var(--amber-gold);
+}
+
+.mascot-stage--head {
+  border-width: 1.5px;
+}
+
+.mascot-figure {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+.mascot-sprite {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+  /* GSM.md: never place white fur on white background without outline/shadow */
+  filter: drop-shadow(0 3px 6px rgba(51, 65, 85, 0.18));
+}
+
+.mascot-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.mascot-caption {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background-color: var(--surface-white);
+  color: var(--oxford-navy);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  line-height: var(--leading-normal);
+  box-shadow: 0 2px 0 0 var(--border-soft);
+}
+
+/* --- Composite-Only Keyframes (transform / opacity only) --- */
+
+@keyframes mascot-idle-breathe {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.015);
+  }
+}
+
+@keyframes mascot-listen-nod {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translateY(2px) rotate(-2.5deg);
+  }
+  70% {
+    transform: translateY(-1px) rotate(2deg);
+  }
+}
+
+@keyframes mascot-speak-pulse {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+
+@keyframes mascot-celebrate-jump {
+  0% {
+    transform: translateY(4px) scale(0.94);
+    opacity: 0.85;
+  }
+  45% {
+    transform: translateY(-10px) scale(1.05);
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(2px) scale(0.98);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes mascot-think-tilt {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-3deg) translateY(-1px);
+  }
+}
+
+@keyframes mascot-accent-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes mascot-confetti-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.7);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.08);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mascot-state--idle .mascot-figure {
+  animation: mascot-idle-breathe 3.2s var(--ease-in-out) infinite;
+}
+
+.mascot-state--listening-active .mascot-figure {
+  animation: mascot-listen-nod 1.4s var(--ease-in-out) infinite;
+}
+
+.mascot-state--listening-paused .mascot-figure {
+  transform: translateY(0);
+}
+
+.mascot-state--speaking-active .mascot-figure {
+  animation: mascot-speak-pulse 1.1s var(--ease-in-out) infinite;
+}
+
+.mascot-state--speaking-idle .mascot-figure {
+  animation: mascot-idle-breathe 3.6s var(--ease-in-out) infinite;
+}
+
+.mascot-state--celebration .mascot-figure {
+  animation: mascot-celebrate-jump 700ms var(--ease-out) 1 forwards;
+}
+
+.mascot-state--thinking .mascot-figure {
+  animation: mascot-think-tilt 2.6s var(--ease-in-out) infinite;
+}
+
+.mascot-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-accent-pulse 1.1s var(--ease-in-out) infinite;
+}
+
+.mascot-confetti {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-confetti-pop 650ms var(--ease-out) 1 forwards;
+}
+
+/* ==========================================================================
    Reduced Motion (Mandatory per DESIGN_REF.md & GSM.md)
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
   .tactile-btn,
   .ice-card--interactive,
-  .progress-fill {
+  .progress-fill,
+  .mascot-stage {
     transition: none;
   }
 
   .tactile-btn:active:not(:disabled),
   .ice-card--interactive:active {
     transform: none;
+  }
+
+  .mascot-figure,
+  .mascot-wave,
+  .mascot-confetti {
+    animation: none !important;
   }
 }

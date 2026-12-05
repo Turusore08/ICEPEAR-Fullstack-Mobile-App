@@ -5,7 +5,7 @@ use shared::MascotState;
 
 use crate::components::{
     BandBadge, BandBadgeVariant, ButtonVariant, Card, CardVariant, FeedbackBanner, FeedbackKind,
-    ProgressBar, ProgressVariant, TactileButton,
+    MascotView, ProgressBar, ProgressVariant, TactileButton,
 };
 
 const STYLES: Asset = asset!("/assets/styles.css");
@@ -26,7 +26,11 @@ fn App() -> Element {
                 BandBadge { band: 8.0, variant: BandBadgeVariant::Target }
             }
             Card { variant: CardVariant::Tinted,
-                p { "Boreas / Pip — {mascot_state():?}" }
+                MascotView {
+                    state: mascot_state(),
+                    size: 112,
+                    caption: Some("Ready for today's IELTS Academic session!".to_string()),
+                }
                 ProgressBar {
                     value: 65.0,
                     variant: ProgressVariant::Glacier,
