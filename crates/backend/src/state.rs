@@ -7,7 +7,10 @@ use shared::{
     NormalizedDataset, PublicSuite, Suite, SuiteSummary,
 };
 
+use sqlx::PgPool;
+
 use crate::auth::AuthState;
+use crate::routes::attempts::{AttemptStore, InMemoryAttemptStore, PgAttemptStore};
 use crate::routes::media::{GoogleDriveMediaSource, MediaSource};
 
 /// Read-only in-memory cache of `data/generated/question-bank.normalized.json`.
@@ -87,6 +90,7 @@ pub struct AppState {
     pub auth: AuthState,
     pub question_bank: Arc<QuestionBankCache>,
     pub media: Arc<dyn MediaSource>,
+    pub attempts: Arc<dyn AttemptStore>,
 }
 
 impl AppState {
@@ -95,6 +99,20 @@ impl AppState {
             auth,
             question_bank,
             media: Arc::new(GoogleDriveMediaSource::from_env()),
+            attempts: Arc::new(InMemoryAttemptStore::new()),
+        }
+    }
+
+    pub fn from_pg_pool(
+        pool: PgPool,
+        auth: AuthState,
+        question_bank: Arc<QuestionBankCache>,
+    ) -> Self {
+        Self {
+            auth,
+            question_bank,
+            media: Arc::new(GoogleDriveMediaSource::from_env()),
+            attempts: Arc::new(PgAttemptStore::new(pool)),
         }
     }
 
@@ -107,6 +125,7 @@ impl AppState {
             auth,
             question_bank,
             media,
+            attempts: Arc::new(InMemoryAttemptStore::new()),
         }
     }
 }

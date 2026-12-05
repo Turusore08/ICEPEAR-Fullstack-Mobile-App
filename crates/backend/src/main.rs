@@ -78,8 +78,8 @@ async fn main() {
     };
 
     info!(%bind_addr, "ICEPEAR backend listening");
-    let auth_state = AuthState::from_pg_pool(pool, TokenService::from_env_or_ephemeral());
-    let app = build_app_router(AppState::new(auth_state, question_bank));
+    let auth_state = AuthState::from_pg_pool(pool.clone(), TokenService::from_env_or_ephemeral());
+    let app = build_app_router(AppState::from_pg_pool(pool, auth_state, question_bank));
     if let Err(err) = axum::serve(listener, app).await {
         error!("HTTP server exited with error: {err}");
         std::process::exit(1);
