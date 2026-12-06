@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use nlp_scorer::{generate_writing_pdf_bytes, WritingPdfDocument};
+use nlp_scorer::{generate_writing_pdf_bytes, WritingPdfDocument, WritingPdfImage};
 use shared::{
     Domain, MascotState, PublicSection, PublicSuite, WidgetType, WritingSubmitRequest,
 };
@@ -7,8 +7,8 @@ use shared::{
 use crate::api::{save_exported_pdf, ApiClient, StoredSession};
 use crate::components::audio_player::format_mm_ss;
 use crate::components::widgets::{
-    count_essay_words, essay_min_words, AnswerChange, AnswerMap, EssayEditorWidget, WidgetGroup,
-    WidgetItem, ZoomableImageCard,
+    count_essay_words, essay_min_words, resolve_media_url, AnswerChange, AnswerMap,
+    EssayEditorWidget, WidgetGroup, WidgetItem, ZoomableImageCard,
 };
 use crate::components::{
     BandBadge, BandBadgeVariant, ButtonVariant, Card, CardVariant, FeedbackBanner, FeedbackKind,
@@ -173,25 +173,47 @@ pub fn fallback_writing_tasks(test_key: &str) -> Vec<WritingTaskView> {
     vec![task1, task2]
 }
 
-/// Generates an A4 PDF locally for offline Writing exports when the backend is unavailable.
+/// Generates an A4 PDF locally for standalone Writing exports (including optional stimulus image).
 pub fn build_local_writing_pdf(
     test_key: &str,
     task: &WritingTaskView,
     essay_text: &str,
     target_band: Option<f32>,
+    image: Option<WritingPdfImage>,
 ) -> Result<Vec<u8>, String> {
     let doc = WritingPdfDocument {
         test_key: test_key.to_string(),
         section_code: task.section_code.clone(),
         task_number: task.task_number,
-        exported_at: "Local Export".to_string(),
+        exported_at: "Standalone Export".to_string(),
         target_band,
         prompt_text: task.prompt_text.clone(),
         passage_text: task.passage_text.clone(),
         essay_text: essay_text.to_string(),
-        image: None,
+        image,
     };
     generate_writing_pdf_bytes(&doc).map_err(|e| e.to_string())
+}
+
+/// Fetches a task's visual stimulus image bytes directly so standalone A4 PDFs include Task 1 charts.
+async fn fetch_stimulus_image_for_pdf(
+    task: &WritingTaskView,
+    media_base_url: Option<&str>,
+) -> Option<WritingPdfImage> {
+    let raw_url = task.image_url.as_deref()?;
+    let resolved = resolve_media_url(raw_url, media_base_url);
+    let response = reqwest::get(&resolved).await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let bytes = response.bytes().await.ok()?.to_vec();
+    if bytes.is_empty() {
+        return None;
+    }
+    Some(WritingPdfImage {
+        bytes,
+        caption: Some(format!("Task {} Visual Stimulus", task.task_number)),
+    })
 }
 
 /// IELTS Academic Writing practice & A4 PDF Export screen (for AI / mentor review).
@@ -396,12 +418,13 @@ pub fn WritingScreen(
                                     let task_snap = task_for_export.clone();
                                     let key_snap = suite_key_for_export.clone();
                                     let sess_snap = session_for_export.clone();
+                                    let media_base_snap = media_base_url.clone();
                                     let essay_snap = draft_text.clone();
 
                                     spawn(async move {
                                         let wc = count_essay_words(&essay_snap);
                                         let mut synced = false;
-                                        let mut included_image = false;
+                                        let mut included_image;
 
                                         let pdf_result: Result<Vec<u8>, String> =
                                             if let Some(sess) = sess_snap {
@@ -428,27 +451,53 @@ pub fn WritingScreen(
                                                             .await
                                                         {
                                                             Ok(bytes) => Ok(bytes),
-                                                            Err(_) => build_local_writing_pdf(
-                                                                &key_snap,
-                                                                &task_snap,
-                                                                &essay_snap,
-                                                                Some(sess.user.target_band),
-                                                            ),
+                                                            Err(_) => {
+                                                                let img =
+                                                                    fetch_stimulus_image_for_pdf(
+                                                                        &task_snap,
+                                                                        media_base_snap.as_deref(),
+                                                                    )
+                                                                    .await;
+                                                                included_image = img.is_some();
+                                                                build_local_writing_pdf(
+                                                                    &key_snap,
+                                                                    &task_snap,
+                                                                    &essay_snap,
+                                                                    Some(sess.user.target_band),
+                                                                    img,
+                                                                )
+                                                            }
                                                         }
                                                     }
-                                                    Err(_) => build_local_writing_pdf(
-                                                        &key_snap,
-                                                        &task_snap,
-                                                        &essay_snap,
-                                                        Some(sess.user.target_band),
-                                                    ),
+                                                    Err(_) => {
+                                                        let img = fetch_stimulus_image_for_pdf(
+                                                            &task_snap,
+                                                            media_base_snap.as_deref(),
+                                                        )
+                                                        .await;
+                                                        included_image = img.is_some();
+                                                        build_local_writing_pdf(
+                                                            &key_snap,
+                                                            &task_snap,
+                                                            &essay_snap,
+                                                            Some(sess.user.target_band),
+                                                            img,
+                                                        )
+                                                    }
                                                 }
                                             } else {
+                                                let img = fetch_stimulus_image_for_pdf(
+                                                    &task_snap,
+                                                    media_base_snap.as_deref(),
+                                                )
+                                                .await;
+                                                included_image = img.is_some();
                                                 build_local_writing_pdf(
                                                     &key_snap,
                                                     &task_snap,
                                                     &essay_snap,
                                                     Some(8.0),
+                                                    img,
                                                 )
                                             };
 
@@ -641,6 +690,7 @@ mod tests {
             &tasks[0],
             "The line chart compares five social centre activities in Melbourne between 2000 and 2020.",
             Some(8.0),
+            None,
         )
         .expect("local PDF should generate");
         assert!(pdf.starts_with(b"%PDF-1.7"));

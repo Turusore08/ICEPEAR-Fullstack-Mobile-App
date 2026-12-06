@@ -41,7 +41,12 @@ pub const fn clamp_zoom_percent(zoom: u16) -> u16 {
     }
 }
 
-/// Resolves a dataset media path (`/api/media/<id>?kind=image`) against an optional backend origin.
+/// Resolves a dataset media path (`/api/media/<drive_id>?kind=audio|image`).
+///
+/// - When `media_base_url` is configured (signed into backend), routes through the backend proxy.
+/// - When running standalone on mobile without a backend (`media_base_url == None`), resolves
+///   directly to Google Drive CDN endpoints (`lh3.googleusercontent.com` for images and
+///   `drive.usercontent.google.com` with HTTP 206 byte-range support for audio).
 pub fn resolve_media_url(path: &str, media_base_url: Option<&str>) -> String {
     if path.starts_with("http://") || path.starts_with("https://") {
         return path.to_string();
@@ -56,7 +61,39 @@ pub fn resolve_media_url(path: &str, media_base_url: Option<&str>) -> String {
             };
             format!("{trimmed_base}{normalized_path}")
         }
-        _ => path.to_string(),
+        _ => resolve_standalone_drive_url(path).unwrap_or_else(|| path.to_string()),
+    }
+}
+
+/// Maps `/api/media/<drive_id>?kind=audio|image` directly to a public Google Drive URL
+/// so standalone Android APKs stream audio and display images without running the backend.
+fn resolve_standalone_drive_url(path: &str) -> Option<String> {
+    let trimmed = path.trim();
+    let without_prefix = trimmed
+        .strip_prefix("/api/media/")
+        .or_else(|| trimmed.strip_prefix("api/media/"))?;
+    let (raw_id, raw_query) = match without_prefix.split_once('?') {
+        Some((id, query)) => (id, query),
+        None => (without_prefix, ""),
+    };
+    let drive_id = raw_id.trim();
+    if drive_id.is_empty()
+        || !drive_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return None;
+    }
+
+    let is_audio = raw_query
+        .split('&')
+        .any(|pair| pair.eq_ignore_ascii_case("kind=audio"));
+    if is_audio {
+        Some(format!(
+            "https://drive.usercontent.google.com/download?id={drive_id}&export=download"
+        ))
+    } else {
+        Some(format!("https://lh3.googleusercontent.com/d/{drive_id}"))
     }
 }
 
@@ -351,8 +388,12 @@ mod tests {
         assert_eq!(clamp_zoom_percent(400), 250);
 
         assert_eq!(
-            resolve_media_url("/api/media/abc?kind=image", None),
-            "/api/media/abc?kind=image"
+            resolve_media_url("/api/media/1WLOd0vA7c3xQxsXtiZBN2gxz4hV84FlG?kind=image", None),
+            "https://lh3.googleusercontent.com/d/1WLOd0vA7c3xQxsXtiZBN2gxz4hV84FlG"
+        );
+        assert_eq!(
+            resolve_media_url("/api/media/1Kmj9yXenFxxBtA8zWc-VWVVEE8mPrHdV?kind=audio", None),
+            "https://drive.usercontent.google.com/download?id=1Kmj9yXenFxxBtA8zWc-VWVVEE8mPrHdV&export=download"
         );
         assert_eq!(
             resolve_media_url(

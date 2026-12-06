@@ -104,7 +104,7 @@ fn suite_meta_copy(suite: &SuiteSummary) -> String {
         Domain::Writing if suite.section_count == 1 => {
             "1 Task · Task 1 Only".to_string()
         }
-        Domain::Writing => format!("{} Tasks · AI Band Scorer", suite.section_count),
+        Domain::Writing => format!("{} Tasks · A4 PDF Export", suite.section_count),
     }
 }
 
@@ -152,7 +152,7 @@ pub fn HomeScreen(
             "Ready for today's practice?".to_string(),
             8.0_f32,
             7.5_f32,
-            "Offline Preview · 48 Suites".to_string(),
+            "Standalone Mode · 48 Suites".to_string(),
         ),
     };
     let domain_count = visible_suites.len();

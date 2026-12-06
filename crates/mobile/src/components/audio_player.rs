@@ -42,7 +42,10 @@ pub fn StickyAudioPlayer(
     #[props(default = 360)] default_duration_secs: u32,
 ) -> Element {
     let mut is_playing = use_signal(|| false);
+    let mut is_buffering = use_signal(|| false);
+    let mut audio_error = use_signal(|| Option::<String>::None);
     let mut current_secs = use_signal(|| 0u32);
+    let mut track_duration = use_signal(|| default_duration_secs.max(1));
     let mut playback_speed = use_signal(|| 1.0f32);
     let mut active_track = use_signal(|| (part_label.clone(), audio_url.clone()));
 
@@ -50,14 +53,19 @@ pub fn StickyAudioPlayer(
     if active_track() != (part_label.clone(), audio_url.clone()) {
         active_track.set((part_label.clone(), audio_url.clone()));
         is_playing.set(false);
+        is_buffering.set(false);
+        audio_error.set(None);
         current_secs.set(0);
+        track_duration.set(default_duration_secs.max(1));
     }
 
     let resolved_src = audio_url
         .as_deref()
         .map(|url| resolve_media_url(url, media_base_url.as_deref()));
-    let duration = default_duration_secs.max(1);
+    let duration = track_duration().max(1);
     let playing = is_playing();
+    let buffering = is_buffering();
+    let err_msg = audio_error();
     let position = clamp_audio_time(current_secs(), duration);
     let speed = playback_speed();
     let audio_dom_id = "icepear-listening-audio";
@@ -65,7 +73,7 @@ pub fn StickyAudioPlayer(
     let sync_play = move |next_playing: bool| {
         let js = if next_playing {
             format!(
-                "const el = document.getElementById('{audio_dom_id}'); if (el) {{ el.play().catch(() => {{}}); }}"
+                "const el = document.getElementById('{audio_dom_id}'); if (el) {{ el.playbackRate = {speed}; el.play().catch(() => {{}}); }}"
             )
         } else {
             format!("const el = document.getElementById('{audio_dom_id}'); if (el) {{ el.pause(); }}")
@@ -91,9 +99,52 @@ pub fn StickyAudioPlayer(
         div { class: "audio-deck", role: "region", aria_label: "Listening audio player",
             if let Some(src) = resolved_src {
                 audio {
+                    key: "{src}",
                     id: "{audio_dom_id}",
                     src: "{src}",
                     preload: "metadata",
+                    onloadedmetadata: move |_| {
+                        spawn(async move {
+                            let mut eval = document::eval(&format!(
+                                "const el = document.getElementById('{audio_dom_id}'); dioxus.send(el && isFinite(el.duration) ? Math.round(el.duration) : 0);"
+                            ));
+                            if let Ok(secs) = eval.recv::<u32>().await {
+                                if secs > 0 {
+                                    track_duration.set(secs);
+                                }
+                            }
+                        });
+                    },
+                    ontimeupdate: move |_| {
+                        spawn(async move {
+                            let mut eval = document::eval(&format!(
+                                "const el = document.getElementById('{audio_dom_id}'); dioxus.send(el ? Math.floor(el.currentTime || 0) : 0);"
+                            ));
+                            if let Ok(secs) = eval.recv::<u32>().await {
+                                current_secs.set(secs);
+                            }
+                        });
+                    },
+                    onwaiting: move |_| is_buffering.set(true),
+                    oncanplay: move |_| {
+                        is_buffering.set(false);
+                        audio_error.set(None);
+                    },
+                    onplaying: move |_| {
+                        is_buffering.set(false);
+                        is_playing.set(true);
+                        audio_error.set(None);
+                    },
+                    onpause: move |_| is_playing.set(false),
+                    onended: move |_| {
+                        is_playing.set(false);
+                        is_buffering.set(false);
+                    },
+                    onerror: move |_| {
+                        is_playing.set(false);
+                        is_buffering.set(false);
+                        audio_error.set(Some("Audio stream unavailable — check internet".to_string()));
+                    },
                 }
             }
 
@@ -107,7 +158,11 @@ pub fn StickyAudioPlayer(
                     span { class: "audio-deck__eyebrow", "{part_label}" }
                     p { class: "audio-deck__title", "{track_title}" }
                     span { class: "audio-deck__status",
-                        if playing {
+                        if let Some(err) = err_msg {
+                            "{err}"
+                        } else if buffering {
+                            "Buffering audio stream..."
+                        } else if playing {
                             "Playing audio · Boreas is listening"
                         } else {
                             "Paused · Tap play to begin"

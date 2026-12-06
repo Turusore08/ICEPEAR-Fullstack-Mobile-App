@@ -376,7 +376,9 @@ pub fn clear_session() {
     let _ = fs::remove_file(default_session_path());
 }
 
-/// Writes exported PDF bytes into `{local_app_data_dir}/exports/ICEPEAR_{section_code}.pdf`.
+/// Writes exported PDF bytes into a user-accessible exports folder on Android
+/// (`/storage/emulated/0/Android/data/com.icepear.ielts/files/exports`) with fallback
+/// to `{local_app_data_dir}/exports/ICEPEAR_{section_code}.pdf`.
 pub fn save_exported_pdf(section_code: &str, pdf_bytes: &[u8]) -> Result<PathBuf, ApiClientError> {
     let safe_code: String = section_code
         .chars()
@@ -387,6 +389,19 @@ pub fn save_exported_pdf(section_code: &str, pdf_bytes: &[u8]) -> Result<PathBuf
     } else {
         format!("ICEPEAR_{safe_code}.pdf")
     };
+
+    #[cfg(target_os = "android")]
+    {
+        let external_exports =
+            PathBuf::from("/storage/emulated/0/Android/data/com.icepear.ielts/files/exports");
+        if fs::create_dir_all(&external_exports).is_ok() {
+            let ext_path = external_exports.join(&filename);
+            if fs::write(&ext_path, pdf_bytes).is_ok() {
+                return Ok(ext_path);
+            }
+        }
+    }
+
     let out_dir = local_app_data_dir().join("exports");
     fs::create_dir_all(&out_dir).map_err(|e| ApiClientError::Storage(e.to_string()))?;
     let out_path = out_dir.join(filename);

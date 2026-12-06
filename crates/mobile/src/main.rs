@@ -1,5 +1,6 @@
 mod api;
 mod components;
+mod embedded_bank;
 mod routes;
 mod screens;
 
@@ -9,6 +10,9 @@ use uuid::Uuid;
 
 use crate::api::{clear_session, default_api_base_url, load_session, ApiClient, StoredSession};
 use crate::components::widgets::AnswerMap;
+use crate::embedded_bank::{
+    embedded_public_suite, embedded_suite_summaries, grade_embedded_suite,
+};
 use crate::routes::{AppRoute, BottomNavBar, NavTab};
 use crate::screens::{
     listening_sections_from_suite, reading_passages_from_suite, writing_tasks_from_suite,
@@ -91,7 +95,9 @@ fn App() -> Element {
                     AppRoute::Home => rsx! {
                         HomeScreen {
                             selected_domain,
-                            catalog_override: live_catalog(),
+                            catalog_override: Some(
+                                live_catalog().unwrap_or_else(embedded_suite_summaries),
+                            ),
                             session: session(),
                             is_loading: is_loading(),
                             network_error: network_error(),
@@ -260,11 +266,6 @@ fn trigger_open_suite(
     latest_result.set(None);
     network_error.set(None);
 
-    let Some(sess) = session() else {
-        current_route.set(route);
-        return;
-    };
-
     let (test_key, is_objective) = match &route {
         AppRoute::Listening { test_key } | AppRoute::Reading { test_key } => {
             (test_key.clone(), true)
@@ -274,6 +275,12 @@ fn trigger_open_suite(
             current_route.set(route);
             return;
         }
+    };
+
+    let Some(sess) = session() else {
+        loaded_suite.set(embedded_public_suite(&test_key));
+        current_route.set(route);
+        return;
     };
 
     is_loading.set(true);
@@ -292,9 +299,10 @@ fn trigger_open_suite(
                 current_route.set(route);
             }
             Err(err) => {
+                loaded_suite.set(embedded_public_suite(&test_key));
                 is_loading.set(false);
                 network_error.set(Some(format!(
-                    "Could not fetch '{test_key}' from backend ({err}); opened offline preview."
+                    "Backend unreachable ({err}); opened standalone suite."
                 )));
                 current_route.set(route);
             }
@@ -332,15 +340,17 @@ fn trigger_submit_objective(
                     current_route.set(AppRoute::Result { test_key, domain });
                 }
                 Err(err) => {
+                    latest_result.set(grade_embedded_suite(&test_key, &submitted));
                     is_loading.set(false);
                     network_error.set(Some(format!(
-                        "Backend grading unavailable ({err}); showing local review."
+                        "Backend grading unavailable ({err}); graded locally."
                     )));
                     current_route.set(AppRoute::Result { test_key, domain });
                 }
             }
         });
     } else {
+        latest_result.set(grade_embedded_suite(&test_key, &submitted));
         current_route.set(AppRoute::Result { test_key, domain });
     }
 }
