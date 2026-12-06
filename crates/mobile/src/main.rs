@@ -1,6 +1,7 @@
 mod api;
 mod components;
 mod embedded_bank;
+mod offline_media;
 mod routes;
 mod screens;
 
@@ -28,6 +29,8 @@ fn main() {
 
 #[component]
 fn App() -> Element {
+    offline_media::use_offline_media_handler();
+
     let mut session = use_signal(load_session);
     let mut current_route = use_signal(|| AppRoute::Home);
     let mut selected_domain = use_signal(|| Domain::Listening);

@@ -143,7 +143,7 @@ pub fn StickyAudioPlayer(
                     onerror: move |_| {
                         is_playing.set(false);
                         is_buffering.set(false);
-                        audio_error.set(Some("Audio stream unavailable — check internet".to_string()));
+                        audio_error.set(Some("Audio track unavailable".to_string()));
                     },
                 }
             }

@@ -152,7 +152,7 @@ pub fn HomeScreen(
             "Ready for today's practice?".to_string(),
             8.0_f32,
             7.5_f32,
-            "Standalone Mode · 48 Suites".to_string(),
+            "100% Offline · 48 Suites".to_string(),
         ),
     };
     let domain_count = visible_suites.len();

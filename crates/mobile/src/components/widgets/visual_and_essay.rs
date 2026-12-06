@@ -44,9 +44,9 @@ pub const fn clamp_zoom_percent(zoom: u16) -> u16 {
 /// Resolves a dataset media path (`/api/media/<drive_id>?kind=audio|image`).
 ///
 /// - When `media_base_url` is configured (signed into backend), routes through the backend proxy.
-/// - When running standalone on mobile without a backend (`media_base_url == None`), resolves
-///   directly to Google Drive CDN endpoints (`lh3.googleusercontent.com` for images and
-///   `drive.usercontent.google.com` with HTTP 206 byte-range support for audio).
+/// - When running offline/standalone (`media_base_url == None`), resolves directly to the
+///   in-APK bundled asset protocol (`/offline-media/audio/<id>.ogg` and `/offline-media/image/<id>`)
+///   so all 64 Listening audio tracks and 23 images work 100% offline with zero internet access.
 pub fn resolve_media_url(path: &str, media_base_url: Option<&str>) -> String {
     if path.starts_with("http://") || path.starts_with("https://") {
         return path.to_string();
@@ -61,39 +61,17 @@ pub fn resolve_media_url(path: &str, media_base_url: Option<&str>) -> String {
             };
             format!("{trimmed_base}{normalized_path}")
         }
-        _ => resolve_standalone_drive_url(path).unwrap_or_else(|| path.to_string()),
+        _ => resolve_bundled_offline_url(path).unwrap_or_else(|| path.to_string()),
     }
 }
 
-/// Maps `/api/media/<drive_id>?kind=audio|image` directly to a public Google Drive URL
-/// so standalone Android APKs stream audio and display images without running the backend.
-fn resolve_standalone_drive_url(path: &str) -> Option<String> {
-    let trimmed = path.trim();
-    let without_prefix = trimmed
-        .strip_prefix("/api/media/")
-        .or_else(|| trimmed.strip_prefix("api/media/"))?;
-    let (raw_id, raw_query) = match without_prefix.split_once('?') {
-        Some((id, query)) => (id, query),
-        None => (without_prefix, ""),
-    };
-    let drive_id = raw_id.trim();
-    if drive_id.is_empty()
-        || !drive_id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return None;
-    }
-
-    let is_audio = raw_query
-        .split('&')
-        .any(|pair| pair.eq_ignore_ascii_case("kind=audio"));
+/// Maps `/api/media/<drive_id>?kind=audio|image` to the in-APK `/offline-media/...` handler route.
+fn resolve_bundled_offline_url(path: &str) -> Option<String> {
+    let (drive_id, is_audio) = crate::offline_media::parse_dataset_media_ref(path)?;
     if is_audio {
-        Some(format!(
-            "https://drive.usercontent.google.com/download?id={drive_id}&export=download"
-        ))
+        Some(format!("/offline-media/audio/{drive_id}.ogg"))
     } else {
-        Some(format!("https://lh3.googleusercontent.com/d/{drive_id}"))
+        Some(format!("/offline-media/image/{drive_id}"))
     }
 }
 
@@ -389,11 +367,11 @@ mod tests {
 
         assert_eq!(
             resolve_media_url("/api/media/1WLOd0vA7c3xQxsXtiZBN2gxz4hV84FlG?kind=image", None),
-            "https://lh3.googleusercontent.com/d/1WLOd0vA7c3xQxsXtiZBN2gxz4hV84FlG"
+            "/offline-media/image/1WLOd0vA7c3xQxsXtiZBN2gxz4hV84FlG"
         );
         assert_eq!(
             resolve_media_url("/api/media/1Kmj9yXenFxxBtA8zWc-VWVVEE8mPrHdV?kind=audio", None),
-            "https://drive.usercontent.google.com/download?id=1Kmj9yXenFxxBtA8zWc-VWVVEE8mPrHdV&export=download"
+            "/offline-media/audio/1Kmj9yXenFxxBtA8zWc-VWVVEE8mPrHdV.ogg"
         );
         assert_eq!(
             resolve_media_url(

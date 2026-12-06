@@ -8,6 +8,7 @@ docs/
 **/*.rs.bk
 .agents
 models/
+offline-media/
 .env
 # MSVC Windows builds of rustc generate these, which store debugging information
 *.pdb

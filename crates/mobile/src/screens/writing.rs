@@ -195,13 +195,27 @@ pub fn build_local_writing_pdf(
     generate_writing_pdf_bytes(&doc).map_err(|e| e.to_string())
 }
 
-/// Fetches a task's visual stimulus image bytes directly so standalone A4 PDFs include Task 1 charts.
+/// Loads a task's visual stimulus image bytes directly from the offline APK bundle first,
+/// falling back to HTTP only if connected to a backend or remote URL.
 async fn fetch_stimulus_image_for_pdf(
     task: &WritingTaskView,
     media_base_url: Option<&str>,
 ) -> Option<WritingPdfImage> {
     let raw_url = task.image_url.as_deref()?;
+    let caption = Some(format!("Task {} Visual Stimulus", task.task_number));
+
+    // 1. Offline-first: read directly from APK bundled assets with zero internet required.
+    if let Some((drive_id, false)) = crate::offline_media::parse_dataset_media_ref(raw_url) {
+        if let Some(bytes) = crate::offline_media::read_offline_image_bytes(&drive_id).await {
+            return Some(WritingPdfImage { bytes, caption });
+        }
+    }
+
+    // 2. Optional remote fallback if connected to a backend or explicit HTTP URL.
     let resolved = resolve_media_url(raw_url, media_base_url);
+    if !resolved.starts_with("http://") && !resolved.starts_with("https://") {
+        return None;
+    }
     let response = reqwest::get(&resolved).await.ok()?;
     if !response.status().is_success() {
         return None;
@@ -210,10 +224,7 @@ async fn fetch_stimulus_image_for_pdf(
     if bytes.is_empty() {
         return None;
     }
-    Some(WritingPdfImage {
-        bytes,
-        caption: Some(format!("Task {} Visual Stimulus", task.task_number)),
-    })
+    Some(WritingPdfImage { bytes, caption })
 }
 
 /// IELTS Academic Writing practice & A4 PDF Export screen (for AI / mentor review).

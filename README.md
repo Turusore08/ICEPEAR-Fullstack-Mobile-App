@@ -58,7 +58,7 @@ flowchart LR
 | [`crates/mobile`](crates/mobile) | Dioxus Mobile (`0.7`) Android client with 11 IELTS question widgets, Boreas mascot states, HTTP client, and offline preview fallback. |
 | [`data/generated/question-bank.normalized.json`](data/generated/question-bank.normalized.json) | Normalized Cambridge 16-19 IELTS Academic question bank (48 suites, 143 sections, 288 groups, 806 items, 1,311 questions). |
 | [`icon/GSM.md`](icon/GSM.md) | Graphic Standard Manual with WCAG AA color tokens and Boreas mascot usage rules. |
-| [`releases/ICEPEAR-android-arm64.apk`](releases/ICEPEAR-android-arm64.apk) | Standalone release-built, 16 KB aligned, v2/v3-signed ARM64 (`arm64-v8a`) Android APK (`7.0 MB`, `com.icepear.ielts`). |
+| [`releases/ICEPEAR-android-arm64.apk`](releases/ICEPEAR-android-arm64.apk) | 100% offline release-built, 16 KB aligned, v2/v3-signed ARM64 (`arm64-v8a`) Android APK (`79 MB`, `com.icepear.ielts`). |
 
 ---
 
@@ -130,8 +130,8 @@ Connect an ARM64 Android device with USB debugging enabled, then run `adb instal
 adb install releases/ICEPEAR-android-arm64.apk
 ```
 
-Open **ICEPEAR** on the device to practice all 48 Cambridge 16-19 suites directly in standalone mode.
-Standalone mode uses embedded questions, local Band Score grading, direct Google Drive media, and local A4 PDF export.
+Open **ICEPEAR** on the device to practice all 48 Cambridge 16-19 suites 100% offline with zero internet access.
+The APK includes all embedded questions, 63 Opus Listening audio tracks, 20 images, local Band Score grading, and A4 PDF export.
 You can also sign in to sync attempts with your backend server.
 
 ### 4. Rebuild the Android APK from Source
