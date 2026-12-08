@@ -1,6 +1,7 @@
 mod api;
 mod components;
 mod embedded_bank;
+mod infra;
 mod offline_media;
 mod routes;
 mod screens;
@@ -37,6 +38,7 @@ fn App() -> Element {
     let mut live_catalog = use_signal(|| Option::<Vec<SuiteSummary>>::None);
     let mut loaded_suite = use_signal(|| Option::<PublicSuite>::None);
     let mut active_attempt_id = use_signal(|| Option::<Uuid>::None);
+    let using_embedded_fallback = use_signal(|| false);
     let mut last_submitted_answers = use_signal(AnswerMap::new);
     let latest_result = use_signal(|| Option::<MockResultSummary>::None);
     let is_loading = use_signal(|| false);
@@ -66,7 +68,8 @@ fn App() -> Element {
 
     let active_tab = current_route().active_tab();
     let show_bottom_nav = current_route() != AppRoute::Login;
-    let media_base_url = session().map(|s| s.base_url);
+    let media_base_url =
+        infra::effective_media_base_url(session().as_ref(), using_embedded_fallback());
     let current_loaded_suite = loaded_suite();
 
     rsx! {
@@ -120,6 +123,7 @@ fn App() -> Element {
                                     current_route,
                                     loaded_suite,
                                     active_attempt_id,
+                                    using_embedded_fallback,
                                     latest_result,
                                     is_loading,
                                     network_error,
@@ -217,6 +221,7 @@ fn App() -> Element {
                                         current_route,
                                         loaded_suite,
                                         active_attempt_id,
+                                        using_embedded_fallback,
                                         latest_result,
                                         is_loading,
                                         network_error,
@@ -260,12 +265,14 @@ fn trigger_open_suite(
     mut current_route: Signal<AppRoute>,
     mut loaded_suite: Signal<Option<PublicSuite>>,
     mut active_attempt_id: Signal<Option<Uuid>>,
+    mut using_embedded_fallback: Signal<bool>,
     mut latest_result: Signal<Option<MockResultSummary>>,
     mut is_loading: Signal<bool>,
     mut network_error: Signal<Option<String>>,
 ) {
     loaded_suite.set(None);
     active_attempt_id.set(None);
+    using_embedded_fallback.set(false);
     latest_result.set(None);
     network_error.set(None);
 
@@ -281,6 +288,7 @@ fn trigger_open_suite(
     };
 
     let Some(sess) = session() else {
+        using_embedded_fallback.set(true);
         loaded_suite.set(embedded_public_suite(&test_key));
         current_route.set(route);
         return;
@@ -291,6 +299,7 @@ fn trigger_open_suite(
         let client = ApiClient::new(sess.base_url);
         match client.get_public_suite(&sess.access_token, &test_key).await {
             Ok(public_suite) => {
+                using_embedded_fallback.set(false);
                 loaded_suite.set(Some(public_suite));
                 if is_objective {
                     if let Ok(attempt) = client.create_attempt(&sess.access_token, &test_key).await
@@ -302,6 +311,7 @@ fn trigger_open_suite(
                 current_route.set(route);
             }
             Err(err) => {
+                using_embedded_fallback.set(true);
                 loaded_suite.set(embedded_public_suite(&test_key));
                 is_loading.set(false);
                 network_error.set(Some(format!(

@@ -49,7 +49,7 @@ pub fn StickyAudioPlayer(
     let mut playback_speed = use_signal(|| 1.0f32);
     let mut active_track = use_signal(|| (part_label.clone(), audio_url.clone()));
 
-    // Reset playback position & pause smoothly whenever the user switches Listening Parts.
+    // Reset playback position & pause cleanly whenever the user switches Listening Parts.
     if active_track() != (part_label.clone(), audio_url.clone()) {
         active_track.set((part_label.clone(), audio_url.clone()));
         is_playing.set(false);
@@ -57,6 +57,9 @@ pub fn StickyAudioPlayer(
         audio_error.set(None);
         current_secs.set(0);
         track_duration.set(default_duration_secs.max(1));
+        let _ = document::eval(
+            "const el = document.getElementById('icepear-listening-audio'); if (el) { el.pause(); el.currentTime = 0; el.load(); }",
+        );
     }
 
     let resolved_src = audio_url
@@ -71,14 +74,25 @@ pub fn StickyAudioPlayer(
     let audio_dom_id = "icepear-listening-audio";
 
     let sync_play = move |next_playing: bool| {
-        let js = if next_playing {
-            format!(
-                "const el = document.getElementById('{audio_dom_id}'); if (el) {{ el.playbackRate = {speed}; el.play().catch(() => {{}}); }}"
-            )
+        if next_playing {
+            spawn(async move {
+                let mut eval = document::eval(&format!(
+                    "const el = document.getElementById('{audio_dom_id}'); if (!el) {{ dioxus.send('Audio element unavailable'); }} else {{ el.playbackRate = {speed}; el.play().then(() => dioxus.send('')).catch((err) => dioxus.send((err && err.message) ? err.message : 'Unable to play audio')); }}"
+                ));
+                if let Ok(err) = eval.recv::<String>().await {
+                    if !err.is_empty() {
+                        is_playing.set(false);
+                        is_buffering.set(false);
+                        audio_error.set(Some(err));
+                    }
+                }
+            });
         } else {
-            format!("const el = document.getElementById('{audio_dom_id}'); if (el) {{ el.pause(); }}")
-        };
-        let _ = document::eval(&js);
+            let js = format!(
+                "const el = document.getElementById('{audio_dom_id}'); if (el) {{ el.pause(); }}"
+            );
+            let _ = document::eval(&js);
+        }
     };
 
     let sync_seek = move |target: u32| {
@@ -99,7 +113,7 @@ pub fn StickyAudioPlayer(
         div { class: "audio-deck", role: "region", aria_label: "Listening audio player",
             if let Some(src) = resolved_src {
                 audio {
-                    key: "{src}",
+                    key: "{part_label}-{src}",
                     id: "{audio_dom_id}",
                     src: "{src}",
                     preload: "metadata",

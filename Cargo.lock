@@ -3054,6 +3054,7 @@ dependencies = [
  "serde_json",
  "shared",
  "thiserror 2.0.21",
+ "tokio",
  "uuid",
 ]
 
@@ -3171,7 +3172,6 @@ dependencies = [
  "image",
  "pdf-writer",
  "serde",
- "shared",
  "thiserror 2.0.21",
 ]
 

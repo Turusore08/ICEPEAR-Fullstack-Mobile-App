@@ -250,6 +250,28 @@ pub fn WritingScreen(
             .unwrap_or_else(|| recommended_duration_secs(1))
     });
 
+    // Live 1-second countdown tick while the Writing pace timer is running.
+    use_effect(move || {
+        if !timer_running() {
+            return;
+        }
+        spawn(async move {
+            while timer_running() {
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                if !timer_running() {
+                    break;
+                }
+                let current = remaining_secs();
+                if current <= 1 {
+                    remaining_secs.set(0);
+                    timer_running.set(false);
+                    break;
+                }
+                remaining_secs.set(current - 1);
+            }
+        });
+    });
+
     let safe_idx = active_task_idx().min(tasks.len().saturating_sub(1));
     let active_task = tasks.get(safe_idx).cloned();
     let is_single_task_suite = tasks.len() == 1;
@@ -366,12 +388,10 @@ pub fn WritingScreen(
                                             class: "timer-chip-btn",
                                             onclick: move |_| {
                                                 let next = !timer_running();
-                                                timer_running.set(next);
-                                                if next && remaining_secs() > 0 {
-                                                    remaining_secs.set(
-                                                        remaining_secs().saturating_sub(1),
-                                                    );
+                                                if next && remaining_secs() == 0 {
+                                                    remaining_secs.set(rec_secs);
                                                 }
+                                                timer_running.set(next);
                                             },
                                             if running { "Pause" } else { "Start" }
                                         }

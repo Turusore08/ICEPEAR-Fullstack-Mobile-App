@@ -1,6 +1,3 @@
-use std::path::PathBuf;
-use std::sync::Arc;
-
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::header::{ACCEPT_RANGES, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE};
@@ -11,9 +8,9 @@ use axum::Router;
 use serde::Deserialize;
 use shared::error_codes;
 use thiserror::Error;
-use tokio::fs;
 
 use crate::auth::{api_error_response, BoxFuture};
+pub use crate::infra::media::{DiskCachedMediaSource, GoogleDriveMediaSource};
 use crate::state::AppState;
 
 const CACHE_CONTROL_VALUE: &str = "public, max-age=86400, immutable";
@@ -100,143 +97,6 @@ pub trait MediaSource: Send + Sync {
         drive_id: &'a str,
         kind: MediaKind,
     ) -> BoxFuture<'a, Result<MediaPayload, MediaError>>;
-}
-
-/// Production Google Drive media proxy source with optional local disk caching.
-#[derive(Clone)]
-pub struct GoogleDriveMediaSource {
-    client: reqwest::Client,
-    cache_dir: Option<PathBuf>,
-}
-
-impl GoogleDriveMediaSource {
-    pub fn new(cache_dir: Option<PathBuf>) -> Self {
-        Self {
-            client: reqwest::Client::new(),
-            cache_dir,
-        }
-    }
-
-    /// Reads optional `MEDIA_CACHE_DIR` from environment; returns `None` if unset/empty.
-    pub fn from_env() -> Self {
-        let cache_dir = std::env::var("MEDIA_CACHE_DIR")
-            .ok()
-            .map(|v| v.trim().to_string())
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from);
-        Self::new(cache_dir)
-    }
-
-    fn cache_path(&self, drive_id: &str, kind: MediaKind) -> Option<PathBuf> {
-        self.cache_dir
-            .as_ref()
-            .map(|dir| dir.join(format!("{}_{}.bin", kind.as_str(), drive_id)))
-    }
-}
-
-impl MediaSource for GoogleDriveMediaSource {
-    fn fetch<'a>(
-        &'a self,
-        drive_id: &'a str,
-        kind: MediaKind,
-    ) -> BoxFuture<'a, Result<MediaPayload, MediaError>> {
-        Box::pin(async move {
-            if let Some(path) = self.cache_path(drive_id, kind) {
-                if let Ok(bytes) = fs::read(&path).await {
-                    let content_type = infer_content_type(&bytes, kind, None);
-                    return Ok(MediaPayload {
-                        bytes,
-                        content_type,
-                    });
-                }
-            }
-
-            let url = format!("https://drive.google.com/uc?export=download&id={drive_id}");
-            let response = self
-                .client
-                .get(&url)
-                .send()
-                .await
-                .map_err(|err| MediaError::Upstream(err.to_string()))?;
-
-            if response.status() == reqwest::StatusCode::NOT_FOUND {
-                return Err(MediaError::NotFound);
-            }
-            if !response.status().is_success() {
-                return Err(MediaError::Upstream(format!(
-                    "upstream returned HTTP {}",
-                    response.status()
-                )));
-            }
-
-            let upstream_ct = response
-                .headers()
-                .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .map(ToString::to_string);
-
-            let bytes = response
-                .bytes()
-                .await
-                .map_err(|err| MediaError::Upstream(err.to_string()))?
-                .to_vec();
-
-            if let Some(path) = self.cache_path(drive_id, kind) {
-                if let Some(parent) = path.parent() {
-                    let _ = fs::create_dir_all(parent).await;
-                }
-                let _ = fs::write(&path, &bytes).await;
-            }
-
-            let content_type = infer_content_type(&bytes, kind, upstream_ct.as_deref());
-            Ok(MediaPayload {
-                bytes,
-                content_type,
-            })
-        })
-    }
-}
-
-/// Optional disk-caching decorator wrapping any [`MediaSource`] (useful for testing & proxies).
-#[derive(Clone)]
-pub struct DiskCachedMediaSource {
-    inner: Arc<dyn MediaSource>,
-    cache_dir: PathBuf,
-}
-
-impl DiskCachedMediaSource {
-    pub fn new(inner: Arc<dyn MediaSource>, cache_dir: PathBuf) -> Self {
-        Self { inner, cache_dir }
-    }
-
-    fn cache_path(&self, drive_id: &str, kind: MediaKind) -> PathBuf {
-        self.cache_dir
-            .join(format!("{}_{}.bin", kind.as_str(), drive_id))
-    }
-}
-
-impl MediaSource for DiskCachedMediaSource {
-    fn fetch<'a>(
-        &'a self,
-        drive_id: &'a str,
-        kind: MediaKind,
-    ) -> BoxFuture<'a, Result<MediaPayload, MediaError>> {
-        Box::pin(async move {
-            let path = self.cache_path(drive_id, kind);
-            if let Ok(bytes) = fs::read(&path).await {
-                let content_type = infer_content_type(&bytes, kind, None);
-                return Ok(MediaPayload {
-                    bytes,
-                    content_type,
-                });
-            }
-
-            let payload = self.inner.fetch(drive_id, kind).await?;
-            let _ = fs::create_dir_all(&self.cache_dir).await;
-            let _ = fs::write(&path, &payload.bytes).await;
-            Ok(payload)
-        })
-    }
 }
 
 /// Validates a Google Drive file ID strictly (`[A-Za-z0-9_-]{8,128}`) to prevent SSRF/path traversal.
@@ -444,6 +304,7 @@ fn set_common_media_headers(headers: &mut HeaderMap, content_type: &str, content
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
 
     use axum::body::to_bytes;
     use axum::http::{Method, Request};
@@ -687,6 +548,6 @@ mod tests {
         assert_eq!(second.content_type, "audio/mpeg");
         assert_eq!(upstream.calls.load(Ordering::SeqCst), 1);
 
-        let _ = fs::remove_dir_all(&temp_dir).await;
+        let _ = tokio::fs::remove_dir_all(&temp_dir).await;
     }
 }
